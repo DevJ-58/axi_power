@@ -231,6 +231,31 @@ plan viennent ensuite.
 - Seul `moteur/gemini.py` importe `google-genai` (licence Apache 2.0) : les appels utilisés ont été
   vérifiés dans le code du paquet.
 
+## Le moteur d'analyse (morceau 2 : résumé et plan)
+
+- **Lancement** : « Lancer l'analyse » sur l'écran 3 passe la commande `en_analyse` et ajoute une
+  tâche `analyser`. Les écrans 2 et 3 sont alors fermés (un second envoi reçoit 409) : une seule
+  analyse par commande.
+- **Une étape par passage** (`moteur/analyse.py`) : chaque passage du travailleur fait un seul appel
+  à l'IA, range le résultat dans `analyse.partiel.json`, puis remet une tâche dans la file. Un quota
+  atteint ou une panne ne fait refaire que l'appel en cours.
+- **Noms retirés une fois** pour tout le document (`anonymiser_document`) : un même nom a le même
+  repère partout.
+- **Résumé partie par partie** (`moteur/resume.py`) : idées avec leurs pages, chiffres recopiés tels
+  qu'écrits. Une partie de plus de 6 000 mots est coupée. Le code refuse une page hors de la partie ou
+  un chiffre absent de sa page (`demander(…, verifier=…)` redemande, 3 essais).
+- **Diapos réparties par le code** (`moteur/repartition.py`) : trame complète à partir de 25 diapos
+  (ouverture, intercalaires, conclusion en 2 diapos), trame courte en dessous. Partage au prorata des
+  mots, au moins 1 diapo par partie, au plus 1 pour 120 mots ; si le document est trop court pour le
+  nombre choisi, `ecart` le dit. Les parties manquantes sont signalées, jamais remplies.
+- **Plan** (`moteur/plan.py`) : l'IA donne les titres dans la langue choisie ; le code exige le nombre
+  exact de diapos par partie et des pages dans la partie.
+- **Résultat** : `analyse.json` dans le dossier de la commande (effacé au bout de 7 jours), textes
+  anonymisés et `table` pour remettre les noms au moment de construire les diapos.
+- **Échec** : si l'IA ne donne pas de réponse conforme, ou après 3 pannes, la commande passe en
+  `echec` (`refus = 'analyse'`) ; l'étudiant n'a rien payé.
+- Le générateur ne sait pas encore faire la trame courte : c'est au morceau 3.
+
 ## Choix techniques
 
 - **Morph et les anciens PowerPoint** : chaque transition est écrite avec un repli

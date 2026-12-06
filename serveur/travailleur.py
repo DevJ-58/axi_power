@@ -10,8 +10,8 @@ from pathlib import Path
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from moteur.ia import QuotaAtteint
-from serveur.file_taches import ajouter_tache, echouer_tache, prendre_tache, terminer_tache
+from moteur.ia import QuotaAtteint, ReponseInvalide
+from serveur.file_taches import ESSAIS_MAX, ajouter_tache, echouer_tache, prendre_tache, terminer_tache
 from serveur.modeles import Commande, EtatTache, Fichier, Journal, StatutCommande, Tache
 from serveur.tarifs import PagesHorsLimite, prix_pour
 
@@ -89,7 +89,33 @@ def lire_document(session: Session, tache: Tache) -> None:
         effacer_sorties()
         raise
 
-TACHES: dict[str, Callable[[Session, Tache], None]] = {'nettoyer': nettoyer, 'lire_document': lire_document}
+def analyser(session: Session, tache: Tache) -> None:
+    """Une étape de l'analyse (un appel à l'IA) ; s'il en reste, une nouvelle tâche reprend la suite."""
+    from moteur.analyse import etape
+
+    # une seule chaîne par commande : si une autre tient déjà la commande (appel IA long, tâche crue
+    # bloquée puis reprise), celle-ci s'arrête sans rien faire
+    commande = session.scalar(select(Commande).where(Commande.id == tache.commande_id)
+                              .with_for_update(skip_locked=True))
+    if commande is None or etape(session, commande) != 'suite':
+        return
+    autre = session.scalar(select(Tache.id).where(
+        Tache.commande_id == commande.id, Tache.type == 'analyser', Tache.id != tache.id,
+        Tache.etat.in_((EtatTache.attente, EtatTache.en_cours))).limit(1))
+    if autre is None:
+        ajouter_tache(session, 'analyser', commande_id=commande.id)
+
+
+def _analyse_ratee(session: Session, tache: Tache) -> None:
+    """Une analyse abandonnée met la commande en échec : l'étudiant le verra, il n'a rien payé."""
+    if tache.type == 'analyser' and tache.etat == EtatTache.echec and tache.commande_id is not None:
+        commande = session.get(Commande, tache.commande_id)
+        if commande is not None:
+            commande.statut, commande.refus = StatutCommande.echec, 'analyse'
+
+
+TACHES: dict[str, Callable[[Session, Tache], None]] = {'nettoyer': nettoyer, 'lire_document': lire_document,
+                                                       'analyser': analyser}
 
 
 REPORTS_QUOTA = (15, 30, 60)  # minutes : 15, puis 30, puis 60 au plus
@@ -99,8 +125,8 @@ REPORTS_ALERTE = 6  # à partir du 6e report (environ 4 heures d'attente), le jo
 def _quitter_la_file(session: Session, tache: Tache) -> None:
     if tache.commande_id is not None:
         commande = session.get(Commande, tache.commande_id)
-        if commande is not None:
-            commande.en_file_depuis = None
+        if commande is not None and commande.en_file_depuis is not None:  # n'écrit que si besoin :
+            commande.en_file_depuis = None  # la ligne peut être tenue par une analyse en cours
 
 
 def reporter_pour_quota(session: Session, tache: Tache) -> None:
@@ -150,8 +176,11 @@ def executer_une(session: Session) -> bool:
         if tache is None:  # supprimée entre-temps (commande effacée)
             return True
         message = str(e) if isinstance(e, TypeTacheInconnu) else f'{type(e).__name__}: {e}'
+        if isinstance(e, ReponseInvalide):  # l'IA a déjà eu ses 3 essais : la refaire ne servirait à rien
+            tache.essais = max(tache.essais, ESSAIS_MAX)
         echouer_tache(session, tache, message)
         _quitter_la_file(session, tache)
+        _analyse_ratee(session, tache)
         session.add(Journal(niveau='erreur', action='tache_echouee',
                             detail={'tache': tache_id, 'type': tache.type,
                                     'essai': tache.essais, 'erreur': message}))

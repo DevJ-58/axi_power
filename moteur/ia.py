@@ -74,18 +74,25 @@ def _encadrer(document: str) -> str:
 
 
 def demander(fournisseur: Fournisseur, consigne: str, document: str, schema: dict,
-             journal: Callable[[dict], None] | None = None) -> dict:
+             journal: Callable[[dict], None] | None = None,
+             verifier: Callable[[dict], str | None] | None = None) -> dict:
+    """verifier(réponse) renvoie None si la réponse convient, sinon la raison du refus : la réponse est
+    redemandée (dans les 3 essais) et la raison est ajoutée à la consigne de l'essai suivant."""
     instruction = f'{consigne}\n\n{REGLE_DONNEE}'
     contenu = _encadrer(document)
-    debut, lus, produits = time.monotonic(), 0, 0
+    debut, lus, produits, refus = time.monotonic(), 0, 0, None
     for essai in range(1, ESSAIS + 1):
-        texte, usage = fournisseur.appeler(instruction, contenu, schema)
+        consigne_essai = instruction if refus is None else f'{instruction}\n\nRéponse précédente refusée : {refus}'
+        texte, usage = fournisseur.appeler(consigne_essai, contenu, schema)
         lus, produits = lus + usage.get('lus', 0), produits + usage.get('produits', 0)
         try:
             valeur = json.loads(texte)
         except (TypeError, ValueError):
             valeur = None
-        if _conforme(valeur, schema):
+        refus = None if _conforme(valeur, schema) else 'JSON non conforme au schéma.'
+        if refus is None and verifier is not None:
+            refus = verifier(valeur)
+        if refus is None:
             if journal:
                 journal({'modele': fournisseur.modele, 'duree_ms': int((time.monotonic() - debut) * 1000),
                          'lus': lus, 'produits': produits, 'essais': essai})

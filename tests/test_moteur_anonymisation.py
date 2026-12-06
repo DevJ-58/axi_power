@@ -1,4 +1,7 @@
-from moteur.anonymisation import anonymiser, reinjecter
+import json
+
+from extraction.modele import Bloc, DocumentExtrait
+from moteur.anonymisation import anonymiser, anonymiser_document, connus_de, reinjecter
 
 # Valeurs fictives (aucune donnée réelle d'étudiant).
 CONNUS = {'etudiant': 'Awa Koné', 'ecole': 'INP-HB', 'encadreur': 'Dr Yao', 'telephone': '+2250700000000'}
@@ -87,3 +90,30 @@ def test_connus_vides():
     texte, table = anonymiser('Texte sans rien de connu.', connus)
     assert texte == 'Texte sans rien de connu.'
     assert reinjecter('[ÉCOLE]', table) == '[ÉCOLE]'
+
+
+def test_document_entier_une_seule_table():
+    doc = DocumentExtrait('docx', 2, [Bloc(1, 'paragraphe', 1, 'Rédigé par Awa'),
+                                      Bloc(2, 'paragraphe', 2, 'Koné remercie Awa'),
+                                      Bloc(3, 'tableau', 2, lignes=[['Nom', 'Awa Koné']])],
+                          ['Rédigé par Awa', 'Koné remercie Awa Awa Koné'])
+    anonyme, table = anonymiser_document(doc, CONNUS)
+    assert anonyme.blocs[0].texte == 'Rédigé par [ÉTUDIANT-1]'
+    assert anonyme.blocs[1].texte.endswith('[ÉTUDIANT-1]')  # même repère dans un autre bloc
+    assert anonyme.blocs[2].lignes[0][0] == 'Nom' and anonyme.blocs[2].lignes[0][1].startswith('[ÉTUDIANT-')
+    assert 'Awa' not in json.dumps(anonyme.vers_dict(), ensure_ascii=False)
+    assert doc.blocs[0].texte == 'Rédigé par Awa'  # l'original n'est pas modifié
+    assert reinjecter(anonyme.blocs[1].texte, table) == 'Koné remercie Awa'
+
+
+def test_bloc_qui_finit_et_bloc_qui_commence_ne_se_collent_pas():
+    doc = DocumentExtrait('docx', 1, [Bloc(1, 'paragraphe', 1, 'Fin : Awa'),
+                                      Bloc(2, 'paragraphe', 1, 'Koné débute')], [''])
+    anonyme, _ = anonymiser_document(doc, CONNUS)
+    assert [b.texte for b in anonyme.blocs] == ['Fin : [ÉTUDIANT-1]', '[ÉTUDIANT-2] débute']
+
+
+def test_connus_de_la_commande():
+    from types import SimpleNamespace
+    c = SimpleNamespace(nom_etudiant='Awa Koné', ecole='INP-HB', encadreur='Dr Yao', whatsapp='+2250700000000')
+    assert connus_de(c) == CONNUS

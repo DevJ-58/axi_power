@@ -12,6 +12,8 @@ MESSAGES = {
     'macros': "Ce fichier Word contient des macros. Enregistre-le en « Document Word (.docx) », sans macros.",
     'illisible': "On n'arrive pas à ouvrir ce fichier : il est peut-être abîmé. "
                  "Ouvre-le sur ton ordinateur, enregistre-le de nouveau et renvoie-le.",
+    'analyse': "On n'a pas réussi à analyser ton document. Écris-nous sur WhatsApp avec ton code de suivi : "
+               "tu n'as rien payé.",
 }
 
 

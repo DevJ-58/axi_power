@@ -1,10 +1,12 @@
 """Écran 3 « Choisis ton style » : template, palette, nombre de diapos et accord pour l'IA."""
 from datetime import UTC, datetime
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from serveur.file_taches import ajouter_tache
 from serveur.informations import verifier_ouverte
-from serveur.modeles import Commande
+from serveur.modeles import Commande, EtatTache, StatutCommande, Tache
 
 # Couleurs de la maquette (parcours, écran style). Le navigateur n'envoie que le nom ;
 # le générateur lira ces couleurs (fond, principal, fonce) dans la base.
@@ -76,3 +78,9 @@ def enregistrer_style(session: Session, commande: Commande, propres: dict) -> No
     for nom, valeur in propres.items():
         setattr(commande, nom, valeur)
     commande.consentement_ia_le = datetime.now(UTC)  # l'étudiant a accepté l'envoi à l'IA
+    commande.statut = StatutCommande.en_analyse  # écrans 2 et 3 fermés : l'analyse démarre
+    deja = session.scalar(select(Tache.id).where(
+        Tache.commande_id == commande.id, Tache.type == 'analyser',
+        Tache.etat.in_((EtatTache.attente, EtatTache.en_cours))).limit(1))
+    if deja is None:
+        ajouter_tache(session, 'analyser', commande_id=commande.id)
