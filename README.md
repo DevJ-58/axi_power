@@ -126,6 +126,45 @@ photos de pages (on ne lit pas un texte qu'il faudrait deviner).
   gardés mais ne comptent pas dans la présentation.
 - **Pas de PyMuPDF** : sa licence (AGPL) obligerait à publier le code du service.
 
+## Le site (React)
+
+Le site est dans `site/` : React + Vite, en JavaScript. Il a deux pages : l'accueil (`/`) et la
+création de la soutenance (`/creer`). L'accueil reprend la maquette `design/maquette/accueil.html`
+(mêmes textes, styles et animations GSAP).
+
+Installer (une fois) : `cd site` puis `npm install`.
+
+- `npm run dev` : le site sur http://localhost:5173. Les appels `/api` sont renvoyés vers FastAPI
+  (port 8000), qu'il faut lancer à côté : un seul domaine, pas de réglage CORS.
+- `npm test` : les tests du site (Vitest).
+- `npm run build` : la version à mettre en ligne, dans `site/dist/`.
+
+### Essayer l'envoi d'un document en entier
+
+Il faut trois programmes ouverts en même temps, chacun dans son terminal, depuis la racine du projet :
+
+```powershell
+.venv\Scripts\python -m alembic upgrade head
+.venv\Scripts\python -m uvicorn serveur.api:creer_app --factory --port 8000
+.venv\Scripts\python -m serveur.travailleur
+npm --prefix site run dev
+```
+
+(La première ligne met la base à jour : une seule fois après chaque nouvelle migration.)
+Ouvre http://localhost:5173, clique sur « Envoyer mon document » et dépose un Word ou un PDF :
+l'API range le fichier, le travailleur le lit, et l'écran affiche ses pages et son prix au bout de
+quelques secondes. Un PDF scanné est refusé avec son message. Si l'API est arrêtée, l'écran dit
+« Pas de connexion avec le serveur » et propose de réessayer.
+
+**À la mise en ligne :** régler dans Caddy une taille maximale de requête d'environ 26 Mo
+(`request_body max_size`). Le site refuse déjà un fichier de plus de 25 Mo avant de l'envoyer, et
+l'API refuse un envoi annoncé trop gros ; mais un envoi sans taille annoncée serait reçu en entier
+avant d'être refusé.
+
+Le code de la commande reste dans l'onglet (`sessionStorage`) : un rafraîchissement de la page
+reprend l'envoi au lieu de le perdre. Les fichiers envoyés sont rangés dans `donnees/` (ignoré par
+git) et supprimés au bout de 7 jours.
+
 ## Choix techniques
 
 - **Morph et les anciens PowerPoint** : chaque transition est écrite avec un repli

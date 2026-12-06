@@ -1,0 +1,3 @@
+/* Réglages communs à tout le site ; chaque page a ensuite sa feuille, enfermée sous sa racine. */
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
