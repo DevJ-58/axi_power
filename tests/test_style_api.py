@@ -8,7 +8,7 @@ from serveur.api import creer_app
 from serveur.modeles import Commande, StatutCommande
 
 CODE = 'AXI-2345-6789-ABCD'
-BON = {'template': 'seve', 'palette': 'bleu', 'nb_diapos': 20}
+BON = {'template': 'seve', 'palette': 'bleu', 'nb_diapos': 20, 'consentement_ia': True}
 URL = f'/api/commandes/{CODE}/style'
 
 
@@ -109,3 +109,21 @@ def test_palettes():
         'vert': {'fond': '#FFFFFF', 'principal': '#0A9D52', 'fonce': '#06331D'},
         'bleu': {'fond': '#FFFFFF', 'principal': '#2F4BD8', 'fonce': '#0E1630'},
     }
+
+
+@pytest.mark.parametrize('valeur', [None, False, 'true', 1])
+def test_consentement_obligatoire(client, commande_prete, fabrique_test, valeur):
+    corps = {**BON, 'consentement_ia': valeur} if valeur is not None else {k: v for k, v in BON.items()
+                                                                         if k != 'consentement_ia'}
+    r = client.put(URL, json=corps)
+    assert r.status_code == 422 and r.json() == {'erreurs': {'consentement_ia': "Coche la case pour lancer l'analyse."}}
+    with fabrique_test() as s:
+        assert s.scalar(select(Commande.consentement_ia_le).where(Commande.code == CODE)) is None
+
+
+def test_consentement_date_enregistree(client, commande_prete, fabrique_test):
+    avant = datetime.now(UTC)
+    assert client.put(URL, json=BON).status_code == 200
+    with fabrique_test() as s:
+        quand = s.scalar(select(Commande.consentement_ia_le).where(Commande.code == CODE))
+    assert quand is not None and avant - timedelta(seconds=5) <= quand <= datetime.now(UTC) + timedelta(seconds=5)

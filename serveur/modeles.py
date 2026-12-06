@@ -49,6 +49,8 @@ class Commande(Base):
     template: Mapped[str | None] = mapped_column(String(20))           # écran 3
     palette: Mapped[str | None] = mapped_column(String(10))
     nb_diapos: Mapped[int | None] = mapped_column(Integer)
+    consentement_ia_le: Mapped[datetime | None] = _date()          # accord de l'étudiant (écran 3)
+    en_file_depuis: Mapped[datetime | None] = _date()              # attend le quota de l'IA
     nom_fichier: Mapped[str | None] = mapped_column(String(255))
     taille: Mapped[int | None] = mapped_column(Integer)                # octets
     refus: Mapped[str | None] = mapped_column(String(20))              # clé de extraction.refus.MESSAGES

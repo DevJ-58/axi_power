@@ -1,4 +1,6 @@
-"""Écran 3 « Choisis ton style » : template, palette et nombre de diapos."""
+"""Écran 3 « Choisis ton style » : template, palette, nombre de diapos et accord pour l'IA."""
+from datetime import UTC, datetime
+
 from sqlalchemy.orm import Session
 
 from serveur.informations import verifier_ouverte
@@ -20,6 +22,7 @@ MESSAGES_STYLE = {
     'palette': 'Choisis une palette.',
     'nb_diapos': f'Choisis entre {DIAPOS_MIN} et {DIAPOS_MAX} diapos.',
     'corps': 'Choisis ton template, ta palette et ton nombre de diapos.',
+    'consentement_ia': "Coche la case pour lancer l'analyse.",
 }
 MESSAGE_SANS_INFOS = "Remplis d'abord tes informations. Reviens à l'étape 2."
 
@@ -56,6 +59,8 @@ def verifier_style(corps: object) -> tuple[dict, dict[str, str]]:
     nb = _entier(corps.get('nb_diapos'))
     if nb is None or not DIAPOS_MIN <= nb <= DIAPOS_MAX:
         erreurs['nb_diapos'] = MESSAGES_STYLE['nb_diapos']
+    if corps.get('consentement_ia') is not True:  # la case cochée, et rien d'autre (ni « true » ni 1)
+        erreurs['consentement_ia'] = MESSAGES_STYLE['consentement_ia']
     return {'template': template, 'palette': palette, 'nb_diapos': nb}, erreurs
 
 
@@ -70,3 +75,4 @@ def enregistrer_style(session: Session, commande: Commande, propres: dict) -> No
     verifier_prete_pour_style(commande)
     for nom, valeur in propres.items():
         setattr(commande, nom, valeur)
+    commande.consentement_ia_le = datetime.now(UTC)  # l'étudiant a accepté l'envoi à l'IA

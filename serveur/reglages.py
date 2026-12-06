@@ -16,6 +16,10 @@ class Reglages(BaseSettings):
     database_url: str
     schema_tests: str = 'tests'
     dossier_donnees: Path = Path('donnees')
+    # IA : « simule » (réponses écrites d'avance, sans clé) ou « gemini »
+    ia_fournisseur: str = 'simule'
+    gemini_api_key: str = ''
+    ia_modele: str = 'gemini-3.1-flash-lite'
 
     @field_validator('database_url')
     @classmethod

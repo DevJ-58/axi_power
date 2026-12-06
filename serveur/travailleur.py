@@ -10,6 +10,7 @@ from pathlib import Path
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from moteur.ia import QuotaAtteint
 from serveur.file_taches import ajouter_tache, echouer_tache, prendre_tache, terminer_tache
 from serveur.modeles import Commande, EtatTache, Fichier, Journal, StatutCommande, Tache
 from serveur.tarifs import PagesHorsLimite, prix_pour
@@ -91,6 +92,35 @@ def lire_document(session: Session, tache: Tache) -> None:
 TACHES: dict[str, Callable[[Session, Tache], None]] = {'nettoyer': nettoyer, 'lire_document': lire_document}
 
 
+REPORTS_QUOTA = (15, 30, 60)  # minutes : 15, puis 30, puis 60 au plus
+REPORTS_ALERTE = 6  # à partir du 6e report (environ 4 heures d'attente), le journal le note en erreur
+
+
+def _quitter_la_file(session: Session, tache: Tache) -> None:
+    if tache.commande_id is not None:
+        commande = session.get(Commande, tache.commande_id)
+        if commande is not None:
+            commande.en_file_depuis = None
+
+
+def reporter_pour_quota(session: Session, tache: Tache) -> None:
+    """Le quota de l'IA est atteint : la tâche attendra, sans compter d'essai ni échouer."""
+    reports = int(tache.donnees.get('reports', 0)) + 1
+    tache.donnees = {**tache.donnees, 'reports': reports}  # nouvel objet : SQLAlchemy voit le changement
+    minutes = REPORTS_QUOTA[min(reports, len(REPORTS_QUOTA)) - 1]
+    tache.etat = EtatTache.attente
+    tache.essais = max(tache.essais - 1, 0)
+    tache.executer_apres = datetime.now(UTC) + timedelta(minutes=minutes)
+    if tache.commande_id is not None:
+        commande = session.get(Commande, tache.commande_id)
+        if commande is not None and commande.en_file_depuis is None:
+            commande.en_file_depuis = datetime.now(UTC)
+    long = reports >= REPORTS_ALERTE
+    session.add(Journal(niveau='erreur' if long else 'info', action='ia_quota_long' if long else 'ia_quota',
+                        detail={'tache': tache.id, 'report': reports}))
+    session.flush()
+
+
 def executer_une(session: Session) -> bool:
     """Prend une tâche et l'exécute. Renvoie False si la file est vide."""
     tache = prendre_tache(session)
@@ -105,6 +135,14 @@ def executer_une(session: Session) -> bool:
             raise TypeTacheInconnu(f'Type de tâche inconnu : {tache.type}')
         fonction(session, tache)
         terminer_tache(session, tache)
+        _quitter_la_file(session, tache)
+        session.commit()
+    except QuotaAtteint:
+        session.rollback()
+        tache = session.get(Tache, tache_id)
+        if tache is None:
+            return True
+        reporter_pour_quota(session, tache)
         session.commit()
     except Exception as e:
         session.rollback()
@@ -113,6 +151,7 @@ def executer_une(session: Session) -> bool:
             return True
         message = str(e) if isinstance(e, TypeTacheInconnu) else f'{type(e).__name__}: {e}'
         echouer_tache(session, tache, message)
+        _quitter_la_file(session, tache)
         session.add(Journal(niveau='erreur', action='tache_echouee',
                             detail={'tache': tache_id, 'type': tache.type,
                                     'essai': tache.essais, 'erreur': message}))
@@ -148,11 +187,22 @@ def tour(fabrique) -> bool:
         return False
 
 
+def verifier_ia(reglages):
+    """Au démarrage : une clé manquante arrête tout de suite, avec un message clair."""
+    from moteur.ia import creer_fournisseur
+    try:
+        return creer_fournisseur(reglages)
+    except ValueError as e:
+        raise SystemExit(f'Travailleur non démarré : {e}') from None
+
+
 def boucle(intervalle_vide: float = 2.0) -> None:
     from serveur.base import creer_moteur, fabrique_sessions
     from serveur.reglages import charger_reglages
 
-    fabrique = fabrique_sessions(creer_moteur(charger_reglages().database_url))
+    reglages = charger_reglages()
+    verifier_ia(reglages)
+    fabrique = fabrique_sessions(creer_moteur(reglages.database_url))
     with fabrique() as session:
         reprendre_taches_bloquees(session, delai=timedelta(0))  # un seul travailleur au démarrage
         if not _nettoyage_prevu(session):

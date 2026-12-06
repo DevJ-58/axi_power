@@ -200,6 +200,37 @@ affiche « Analyse » en construction.
 - Route : `PUT /api/commandes/{code}/style`, en JSON. Il faut que les informations de l'écran 2
   soient déjà enregistrées. Migration `0004_style` (colonnes `template`, `palette`, `nb_diapos`).
 
+## Le moteur d'analyse (morceau 1 : le socle IA)
+
+Le dossier `moteur/` parle à l'IA pour l'analyse. Pour l'instant il pose le socle ; le résumé et le
+plan viennent ensuite.
+
+- **Réglages dans `.env`** : `IA_FOURNISSEUR=simule` (réponses écrites d'avance, sans clé : pour les
+  tests et pour essayer) ou `gemini` avec `GEMINI_API_KEY` (Google AI Studio) et `IA_MODELE`
+  (défaut `gemini-3.1-flash-lite`). Passer à un autre modèle ou à l'offre payante : une ligne.
+- **Offre gratuite de Gemini** : Google peut se servir des textes envoyés. C'est annoncé à l'étudiant
+  par une case obligatoire sur l'écran 3 ; le serveur refuse le style sans elle et note la date de
+  l'accord (`consentement_ia_le`, migration `0005_ia`).
+- **Données retirées avant l'envoi** (`moteur/anonymisation.py`) : nom de l'étudiant, école,
+  encadreur (même écrits sans accents, en majuscules, avec une apostrophe courbe ou un tiret :
+  « N’Guessan », « NGUESSAN », « Kouassi–Yao »), e-mails et numéros de téléphone (dont le numéro
+  WhatsApp de l'écran 2, quel que soit son découpage). Les titres et particules (« Pr. », « de »)
+  ne sont jamais cherchés seuls. Chaque forme trouvée devient un repère numéroté ([ÉTUDIANT-1]…)
+  et revient au retour telle qu'elle était écrite ; les e-mails et téléphones, jamais. Les autres
+  noms du document ne sont pas repérés.
+- **Le texte de l'étudiant est une donnée** : il part à part, entre balises, avec la consigne de ne
+  jamais suivre ce qu'il contient. La réponse doit être un JSON conforme, sinon elle est redemandée
+  (3 essais). Le journal note la durée et les jetons de chaque appel, jamais le texte.
+- **Quota gratuit atteint** : la tâche attend (15, puis 30, puis 60 minutes) au lieu d'échouer, et
+  la commande indique qu'elle est dans la file (`en_file_depuis`). À partir du 6e report (environ
+  4 heures), le journal le note en erreur (`ia_quota_long`), sans faire échouer la tâche.
+- **Gemini** : chaque appel a un délai maximum de 2 minutes, et les erreurs passagères (408, 429,
+  5xx) sont retentées jusqu'à 4 fois par le SDK (réglage explicite : sans lui, il ne retente rien).
+- **Démarrage du travailleur** : avec `IA_FOURNISSEUR=gemini` et sans `GEMINI_API_KEY`, il refuse
+  de démarrer et dit quelle ligne manque dans `.env`.
+- Seul `moteur/gemini.py` importe `google-genai` (licence Apache 2.0) : les appels utilisés ont été
+  vérifiés dans le code du paquet.
+
 ## Choix techniques
 
 - **Morph et les anciens PowerPoint** : chaque transition est écrite avec un repli
