@@ -38,9 +38,12 @@ class Commande(Base):
     __tablename__ = 'commandes'
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     code: Mapped[str] = mapped_column(String(32), unique=True)
-    whatsapp: Mapped[str] = mapped_column(String(20))
-    type_document: Mapped[str] = mapped_column(String(20))
-    langue: Mapped[str] = mapped_column(String(2))
+    whatsapp: Mapped[str | None] = mapped_column(String(20))        # donné à l'écran 2
+    type_document: Mapped[str | None] = mapped_column(String(20))
+    langue: Mapped[str | None] = mapped_column(String(2))
+    nom_fichier: Mapped[str | None] = mapped_column(String(255))
+    taille: Mapped[int | None] = mapped_column(Integer)                # octets
+    refus: Mapped[str | None] = mapped_column(String(20))              # clé de extraction.refus.MESSAGES
     pages: Mapped[int | None] = mapped_column(Integer)
     prix: Mapped[int | None] = mapped_column(Integer)
     statut: Mapped[StatutCommande] = mapped_column(Enum(StatutCommande, name='statut_commande'))
