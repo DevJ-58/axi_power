@@ -81,3 +81,27 @@ def test_lecture_trop_de_pages_refusee(fabrique_test, tmp_path, monkeypatch):
         c = s.scalar(select(Commande).where(Commande.code == code))
         assert c.refus == 'pages' and c.statut == StatutCommande.echec and c.pages == 250 and c.prix is None
         assert etat_envoi(s, code)['etat'] == 'refuse'
+
+
+def test_refus_pages_ou_panne_apres_extraction_ne_laisse_aucune_image(fabrique_test, tmp_path, monkeypatch):
+    from extraction.modele import DocumentExtrait
+
+    def extraire_avec_image(source, dossier_images, *a, **k):
+        Path(dossier_images).mkdir(parents=True, exist_ok=True)
+        (Path(dossier_images) / 'p1.png').write_bytes(b'x')
+        return DocumentExtrait('pdf', 250, [], ['x'] * 250)
+    monkeypatch.setattr('extraction.extraire', extraire_avec_image)
+    pages = [[('titre1', 'Introduction'), ('para', 'Texte.')]]
+    envoyer(fabrique_test, tmp_path / 'd', faire_pdf(tmp_path / 'memoire.pdf', pages))
+    with fabrique_test() as s:
+        assert executer_une(s)
+    assert not list((tmp_path / 'd').rglob('images/*')) and not list((tmp_path / 'd').rglob('extrait.json'))
+
+    def panne(*a, **k):
+        raise OSError('base injoignable')
+    monkeypatch.setattr('serveur.travailleur.prix_pour', panne)
+    envoyer(fabrique_test, tmp_path / 'e', faire_pdf(tmp_path / 'memoire2.pdf', pages))
+    monkeypatch.setattr('extraction.extraire', lambda src, di, *a, **k: (extraire_avec_image(src, di), DocumentExtrait('pdf', 3, [], ['x'] * 3))[1])
+    with fabrique_test() as s:
+        assert executer_une(s)
+    assert not list((tmp_path / 'e').rglob('images/*')) and not list((tmp_path / 'e').rglob('extrait.json'))

@@ -1,7 +1,7 @@
 // Écran 1 « Ton document » : dépôt du fichier, lecture par le serveur, puis pages et prix (ou le refus).
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CommandeIntrouvable, ErreurEnvoi, envoyerDocument, lireEnvoi } from './api.js'
+import { CommandeIntrouvable, ErreurEnvoi, HorsLigne, MESSAGE_SERVEUR, TAILLE_MAX, envoyerDocument, lireEnvoi, messageTaille } from './api.js'
 import { BarreFiche, Fiche } from './Fiche.jsx'
 import { fcfa, mo } from './format.js'
 
@@ -10,6 +10,8 @@ const INTERVALLE = 1500              // ms entre deux questions au serveur penda
 const DELAI_MAX = 3 * 60 * 1000
 const MESSAGE_DELAI = 'La lecture prend plus de temps que prévu. Réessaie dans quelques minutes.'
 
+// Seuls nos propres messages s'affichent : jamais le texte d'une erreur technique.
+const messageDe = e => (e instanceof ErreurEnvoi || e instanceof HorsLigne ? e.message : MESSAGE_SERVEUR)
 const extension = nom => (nom?.split('.').pop() ?? '').toUpperCase().slice(0, 4)
 
 export default function EcranEnvoi() {
@@ -30,6 +32,9 @@ export default function EcranEnvoi() {
   async function envoyer(fichier) {
     if (!fichier) return
     setInfos({ nom_fichier: fichier.name, taille: fichier.size })
+    if (fichier.size > TAILLE_MAX) { // inutile d'envoyer 300 Mo sur des données mobiles pour se le faire refuser
+      setMessage(messageTaille(fichier.size)); setEtat('refuse'); return
+    }
     setEtat('envoi')
     try {
       const { code: nouveau } = await envoyerDocument(fichier)
@@ -37,7 +42,7 @@ export default function EcranEnvoi() {
       setCode(nouveau)
       setEtat('lecture')
     } catch (e) {
-      setMessage(e.message)
+      setMessage(messageDe(e))
       setEtat(e instanceof ErreurEnvoi ? 'refuse' : 'erreur')
     }
   }
@@ -62,7 +67,7 @@ export default function EcranEnvoi() {
       } catch (e) {
         if (fini) return
         if (e instanceof CommandeIntrouvable) oublier()
-        else { setMessage(e.message); setEtat('erreur') }
+        else { setMessage(messageDe(e)); setEtat('erreur') }
       }
     }
     interroger()

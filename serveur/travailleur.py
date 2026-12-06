@@ -54,26 +54,39 @@ def lire_document(session: Session, tache: Tache) -> None:
     commande = session.get(Commande, tache.commande_id)
     source = Path(tache.donnees['source'])
     dossier_images = source.parent / 'images'
-    shutil.rmtree(dossier_images, ignore_errors=True)  # restes d'un essai précédent
+    extrait = source.parent / 'extrait.json'
+
+    def effacer_sorties():  # images et extrait sans ligne en base ne seraient jamais effacés
+        shutil.rmtree(dossier_images, ignore_errors=True)
+        extrait.unlink(missing_ok=True)
+
+    effacer_sorties()  # restes d'un essai précédent
     try:
         doc = extraction.extraire(source, dossier_images)
     except FichierRefuse as e:
+        effacer_sorties()
         commande.refus, commande.statut = e.raison, StatutCommande.echec
         return
-    commande.pages = doc.pages
+    except BaseException:
+        effacer_sorties()
+        raise
     try:
-        commande.prix = prix_pour(session, doc.pages)
-    except PagesHorsLimite:
-        commande.refus, commande.statut = 'pages', StatutCommande.echec
-        return
-
-    extrait = source.parent / 'extrait.json'
-    extrait.write_text(json.dumps(doc.vers_dict(), ensure_ascii=False), encoding='utf-8')
-    supprimer_le = datetime.now(UTC) + CONSERVATION
-    session.add(Fichier(commande_id=commande.id, role='extrait', chemin=str(extrait), supprimer_le=supprimer_le))
-    for image in sorted(dossier_images.glob('*')) if dossier_images.is_dir() else []:
-        session.add(Fichier(commande_id=commande.id, role='images', chemin=str(image), supprimer_le=supprimer_le))
-
+        commande.pages = doc.pages
+        try:
+            commande.prix = prix_pour(session, doc.pages)
+        except PagesHorsLimite:
+            effacer_sorties()
+            commande.refus, commande.statut = 'pages', StatutCommande.echec
+            return
+        extrait.write_text(json.dumps(doc.vers_dict(), ensure_ascii=False), encoding='utf-8')
+        supprimer_le = datetime.now(UTC) + CONSERVATION
+        session.add(Fichier(commande_id=commande.id, role='extrait', chemin=str(extrait), supprimer_le=supprimer_le))
+        for image in sorted(dossier_images.glob('*')) if dossier_images.is_dir() else []:
+            session.add(Fichier(commande_id=commande.id, role='images', chemin=str(image), supprimer_le=supprimer_le))
+        session.flush()
+    except BaseException:
+        effacer_sorties()
+        raise
 
 TACHES: dict[str, Callable[[Session, Tache], None]] = {'nettoyer': nettoyer, 'lire_document': lire_document}
 

@@ -118,3 +118,22 @@ test('serveur arrêté derrière le relais (502) : message hors ligne', async ()
   expect(await screen.findByRole('alert')).toHaveTextContent('Pas de connexion avec le serveur. Vérifie ta connexion et réessaie.')
   expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
 })
+
+test('fichier de plus de 25 Mo : refusé sans rien envoyer', async () => {
+  const fetch = serveur()
+  ouvrir()
+  const gros = new File(['x'], 'gros.pdf', { type: 'application/pdf' })
+  Object.defineProperty(gros, 'size', { value: 300 * 1024 * 1024 })
+  fireEvent.change(screen.getByLabelText(/Choisir un fichier Word ou PDF/), { target: { files: [gros] } })
+  expect(await screen.findByRole('alert')).toHaveTextContent('Ton fichier fait 300 Mo : la limite est de 25 Mo.')
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+test('réponse inattendue du serveur : jamais de message technique', async () => {
+  sessionStorage.setItem('axi_commande', CODE)
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => { throw new SyntaxError("Unexpected token '<'") } })))
+  ouvrir()
+  const alerte = await screen.findByRole('alert')
+  expect(alerte).toHaveTextContent("Le serveur n'a pas pu traiter ta demande.")
+  expect(alerte).not.toHaveTextContent('Unexpected')
+})

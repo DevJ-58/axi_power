@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from extraction.refus import FichierRefuse
 from extraction.verifier import TAILLE_MAX
-from serveur.envois import MIO, enregistrer_envoi, etat_envoi
+from serveur.envois import MIO, effacer_envoi, enregistrer_envoi, etat_envoi
 from serveur.modeles import Tarif
 
 MARGE_MULTIPART = 64 * 1024  # en-têtes du formulaire autour du fichier
@@ -83,7 +83,12 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
         except FichierRefuse as e:
             session.rollback()
             return _refus(e)
-        session.commit()
+        try:
+            session.commit()
+        except BaseException:
+            session.rollback()
+            effacer_envoi(request.app.state.dossier, commande.code)
+            raise
         return {'code': commande.code}
 
     @app.get('/api/commandes/{code}/envoi')

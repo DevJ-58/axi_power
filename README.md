@@ -156,6 +156,11 @@ l'API range le fichier, le travailleur le lit, et l'écran affiche ses pages et 
 quelques secondes. Un PDF scanné est refusé avec son message. Si l'API est arrêtée, l'écran dit
 « Pas de connexion avec le serveur » et propose de réessayer.
 
+**À la mise en ligne :** régler dans Caddy une taille maximale de requête d'environ 26 Mo
+(`request_body max_size`). Le site refuse déjà un fichier de plus de 25 Mo avant de l'envoyer, et
+l'API refuse un envoi annoncé trop gros ; mais un envoi sans taille annoncée serait reçu en entier
+avant d'être refusé.
+
 Le code de la commande reste dans l'onglet (`sessionStorage`) : un rafraîchissement de la page
 reprend l'envoi au lieu de le perdre. Les fichiers envoyés sont rangés dans `donnees/` (ignoré par
 git) et supprimés au bout de 7 jours.

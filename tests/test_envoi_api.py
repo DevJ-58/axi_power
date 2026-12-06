@@ -118,3 +118,32 @@ def test_lecture_arretee_a_25_mo_sans_taille_annoncee(session_test, tmp_path):
         enregistrer_envoi(session_test, tmp_path / 'd', 'x.pdf', flux)
     assert e.value.raison == 'taille' and flux.lu <= TAILLE_MAX + 2 * (1 << 20)
     assert not any((tmp_path / 'd').rglob('*.*'))
+
+
+def test_envoi_annonce_trop_gros_refuse_avant_reception(client, tmp_path):
+    r = client.post('/api/commandes', content=b'--x--', headers={
+        'content-type': 'multipart/form-data; boundary=x', 'content-length': str(TAILLE_MAX + 65 * 1024 + 1)})
+    assert r.status_code == 413 and r.json()['raison'] == 'taille' and '26 Mo' in r.json()['message']
+    assert not (tmp_path / 'donnees' / 'commandes').exists() or not any((tmp_path / 'donnees').rglob('*.*'))
+
+
+def test_panne_de_base_apres_reception_ne_laisse_aucun_fichier(client, pdf, tmp_path, monkeypatch):
+    from sqlalchemy.orm import Session
+
+    def panne(self):
+        raise OSError('base injoignable')
+    monkeypatch.setattr(Session, 'commit', panne)
+    with pytest.raises(OSError):
+        envoyer(client, pdf)
+    assert not any((tmp_path / 'donnees').rglob('*.*'))
+
+
+def test_panne_avant_commit_ne_laisse_aucun_fichier(session_test, pdf, tmp_path, monkeypatch):
+    import serveur.envois as envois
+
+    def panne(*a, **k):
+        raise OSError('base injoignable')
+    monkeypatch.setattr(envois, 'ajouter_tache', panne)
+    with pytest.raises(OSError):
+        envois.enregistrer_envoi(session_test, tmp_path / 'd', 'x.pdf', io.BytesIO(pdf))
+    assert not any((tmp_path / 'd').rglob('*.*'))

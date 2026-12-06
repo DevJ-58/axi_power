@@ -1,7 +1,7 @@
 // Appels au serveur pour l'envoi du document. Le navigateur ne calcule jamais le prix : il l'affiche.
 
 export const MESSAGE_HORS_LIGNE = 'Pas de connexion avec le serveur. Vérifie ta connexion et réessaie.'
-const MESSAGE_SERVEUR = "Le serveur n'a pas pu traiter ta demande. Réessaie dans quelques minutes, ou écris-nous sur WhatsApp."
+export const MESSAGE_SERVEUR = "Le serveur n'a pas pu traiter ta demande. Réessaie dans quelques minutes, ou écris-nous sur WhatsApp."
 
 /** Le serveur refuse le fichier (trop gros, mauvais type…) : `message` est à montrer tel quel. */
 export class ErreurEnvoi extends Error {
@@ -32,6 +32,12 @@ async function erreurDe(reponse) {
   const corps = await reponse.json().catch(() => ({}))
   return new ErreurEnvoi(corps.raison ?? 'serveur', corps.raison ? corps.message : MESSAGE_SERVEUR)
 }
+
+export const TAILLE_MAX = 25 * 1024 * 1024 // la même limite que le serveur (extraction/verifier.py)
+
+/** Message de taille, identique à celui du serveur (extraction/refus.py). */
+export const messageTaille = octets => `Ton fichier fait ${Math.ceil(octets / (1024 * 1024))} Mo : la limite est de 25 Mo. `
+  + 'Compresse les images dans Word (Fichier, Compresser les images) ou enregistre un PDF plus léger.'
 
 /** Envoie le fichier ; renvoie { code } de la commande créée. */
 export async function envoyerDocument(fichier) {

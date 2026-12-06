@@ -48,18 +48,27 @@ def enregistrer_envoi(session: Session, dossier: Path, nom: str | None, flux,
         source = repertoire / f'source.{type_fichier}'
         reception.rename(source)
     except BaseException:
-        shutil.rmtree(repertoire, ignore_errors=True)
+        effacer_envoi(dossier, code)
         raise
 
-    maintenant = datetime.now(UTC)
-    commande = Commande(code=code, statut=StatutCommande.creee, nom_fichier=nom_propre(nom), taille=taille,
-                        expiration=maintenant + CONSERVATION)
-    session.add(commande)
-    session.flush()
-    session.add(Fichier(commande_id=commande.id, role='source', chemin=str(source),
-                        supprimer_le=maintenant + CONSERVATION))
-    ajouter_tache(session, 'lire_document', commande.id, {'source': str(source)})
+    try:  # sans ligne en base, le fichier ne serait jamais effacé par le nettoyage : on l'efface tout de suite
+        maintenant = datetime.now(UTC)
+        commande = Commande(code=code, statut=StatutCommande.creee, nom_fichier=nom_propre(nom), taille=taille,
+                            expiration=maintenant + CONSERVATION)
+        session.add(commande)
+        session.flush()
+        session.add(Fichier(commande_id=commande.id, role='source', chemin=str(source),
+                            supprimer_le=maintenant + CONSERVATION))
+        ajouter_tache(session, 'lire_document', commande.id, {'source': str(source)})
+    except BaseException:
+        effacer_envoi(dossier, code)
+        raise
     return commande
+
+
+def effacer_envoi(dossier: Path, code: str) -> None:
+    """Efface le dossier d'un envoi qui n'a pas pu être enregistré en base."""
+    shutil.rmtree(Path(dossier).resolve() / 'commandes' / code, ignore_errors=True)
 
 
 def etat_envoi(session: Session, code: str) -> dict | None:
