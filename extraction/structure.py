@@ -25,8 +25,9 @@ PLANS_MODELES: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {
         ('structure', "Présentation de la structure d'accueil", ("presentation de l'entreprise", "structure d'accueil",
                                                                  "l'entreprise", "organisme d'accueil", 'company')),
         ('activites', 'Déroulement du stage', ('deroulement', 'activites', 'missions', 'taches', 'travaux realises',
-                                               'tasks')),
-        ('bilan', 'Apports et difficultés', ('apports', 'difficultes', 'bilan', 'acquis', 'lessons')),
+                                               'tasks', 'activities')),
+        ('bilan', 'Apports et difficultés', ('apports', 'difficultes', 'bilan', 'acquis', 'lessons', 'skills',
+                                             'challenges')),
         _CONCLUSION,
     ],
     'expose': [
@@ -47,7 +48,10 @@ PLANS_MODELES: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {
 HORS_PRESENTATION = ('dedicace', 'remerciements', 'remerciement', 'sommaire', 'table des matieres',
                      'liste des figures', 'liste des tableaux', 'liste des sigles', 'liste des abreviations',
                      'sigles et abreviations', 'resume', 'abstract', 'bibliographie', 'references',
-                     'references bibliographiques', 'webographie', 'annexe', 'annexes', 'glossaire')
+                     'references bibliographiques', 'webographie', 'annexe', 'annexes', 'glossaire',
+                     'dedication', 'acknowledgements', 'acknowledgments', 'table of contents', 'contents',
+                     'list of figures', 'list of tables', 'list of abbreviations', 'abbreviations', 'bibliography',
+                     'appendix', 'appendices', 'glossary')
 
 DEBUT = 'Début du document'
 RE_NUMEROTATION = re.compile(
@@ -84,12 +88,15 @@ def _titre_nu(titre: str) -> str:
     return RE_NUMEROTATION.sub('', normaliser(titre)).strip()
 
 
-def _role(titre: str, plan) -> str | None:
+def _roles(titre: str, plan) -> list[str]:
+    """Tous les rôles d'un titre : « Résultats et discussion » remplit Résultats et Discussion."""
     t = _titre_nu(titre)
-    for role, _, cles in plan:
-        if any(_contient(t, c) for c in cles):
-            return role
-    return None
+    return [role for role, _, cles in plan if any(_contient(t, c) for c in cles)]
+
+
+def _role(titre: str, plan) -> str | None:
+    roles = _roles(titre, plan)
+    return roles[0] if roles else None
 
 
 def _hors_presentation(titre: str) -> bool:
@@ -129,15 +136,14 @@ def structurer(doc: DocumentExtrait, type_document: str) -> Structure:
                     p.role = 'developpement'
         parties.append(p)
 
-    recus = {p.role for p in parties if p.role}
+    recus = {r for p in parties if not p.hors_presentation and p.titre != DEBUT for r in _roles(p.titre, plan)}
+    recus |= {p.role for p in parties if p.role}
     # un rôle traité dans un sous-titre (« 2.1 Objectifs ») n'est pas manquant ; les annexes ne comptent pas
     for p in parties:
         if p.hors_presentation:
             continue
         for b in doc.blocs:
             if p.premier_bloc < b.id <= p.dernier_bloc and b.type == 'titre':
-                role = _role(b.texte, plan)
-                if role:
-                    recus.add(role)
+                recus.update(_roles(b.texte, plan))
     manquantes = [nom for role, nom, _ in plan if role not in recus]
     return Structure(type_document, parties, manquantes)

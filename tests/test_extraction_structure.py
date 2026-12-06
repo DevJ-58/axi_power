@@ -108,3 +108,28 @@ def test_role_trouve_dans_un_sous_titre():
              Bloc(7, 'titre', 2, '4. Conclusion', niveau=1)]
     s = structurer(DocumentExtrait('pdf', 2, blocs, ['', ''], []), 'projet')
     assert s.manquantes == ['Solution proposée']  # un sous-titre d'annexe ne compte pas
+
+
+def test_resultats_et_discussion_remplit_deux_roles():
+    s = structurer(doc_titres(['Introduction', 'Revue de littérature', 'Méthodologie', 'Résultats et discussion',
+                               'Conclusion']), 'memoire')
+    assert s.manquantes == []
+
+
+def test_pages_anglaises_hors_presentation():
+    s = structurer(doc_titres(['Dedication', 'Acknowledgements', 'Table of contents', 'List of figures',
+                               'Introduction', 'Conclusion', 'Bibliography', 'Appendices']), 'expose')
+    assert [p.titre for p in s.parties if not p.hors_presentation] == ['Introduction', 'Conclusion']
+
+
+def test_stage_en_anglais():
+    s = structurer(doc_titres(['Introduction', 'Company presentation', 'Internship activities', 'Skills acquired',
+                               'Conclusion']), 'stage')
+    assert s.manquantes == []
+
+
+def test_page_de_garde_en_grand_ne_mange_pas_le_document():
+    blocs = [Bloc(1, 'titre', 1, 'MEMOIRE DE FIN D ETUDES', niveau=1)]
+    for t in ('Introduction', 'Revue de littérature', 'Méthodologie', 'Résultats', 'Discussion', 'Conclusion'):
+        blocs += [Bloc(len(blocs) + 1, 'titre', 2, t, niveau=2), Bloc(len(blocs) + 2, 'paragraphe', 2, 'texte')]
+    assert structurer(DocumentExtrait('pdf', 2, blocs, ['', ''], []), 'memoire').manquantes == []

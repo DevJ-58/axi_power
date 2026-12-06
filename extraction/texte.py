@@ -1,6 +1,7 @@
 """Outils de texte : normalisation, motifs, page d'un extrait."""
 import re
 import unicodedata
+from functools import lru_cache
 
 RE_NUMERO = re.compile(
     r'^\s*(?:\d+(?:\.\d+)*\.?|[IVXLC]+\s*[.\-–)]|[A-H][.)]|(?i:chapitre|partie|section)\s+[\wIVX]+)\s',
@@ -45,12 +46,18 @@ def choisir_cible(legende: str, avant, apres):
     return None
 
 
+@lru_cache(maxsize=8)
+def _pages_normalisees(textes_pages: tuple[str, ...]) -> tuple[str, ...]:
+    """Pages normalisées une fois pour toutes, sans les lignes du sommaire (« Introduction ..... 3 »)."""
+    return tuple(normaliser(chr(10).join(l for l in t.splitlines() if not RE_SOMMAIRE.search(l))) for t in textes_pages)
+
+
 def situer(textes_pages: list[str], extrait: str, depuis: int = 1) -> int | None:
     """Numéro de page (à partir de 1) où apparaît le début de l'extrait, en cherchant à partir de `depuis`."""
     cle = normaliser(extrait)[:50]
     if len(cle) < 6:
         return None
-    normes = [normaliser(t) for t in textes_pages]
+    normes = _pages_normalisees(tuple(textes_pages))
     for n in range(max(depuis, 1), len(normes) + 1):
         if cle in normes[n - 1]:
             return n

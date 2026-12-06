@@ -1,6 +1,7 @@
 """Conversion d'un Word en PDF (LibreOffice, sinon Word sous Windows) pour savoir sur quelle page tombe chaque bloc."""
 import os
 import shutil
+import signal
 import subprocess
 from pathlib import Path
 
@@ -38,6 +39,17 @@ def _soffice() -> str | None:
     return next((str(p) for p in SOFFICE_WINDOWS if p.exists()), None)
 
 
+def _arreter(processus) -> None:
+    """Arrête le convertisseur et tout ce qu'il a lancé (sous Linux, soffice lance soffice.bin à part)."""
+    try:
+        if _windows():
+            processus.kill()
+        else:
+            os.killpg(processus.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
 def convertisseur_disponible() -> bool:
     return bool(_soffice()) or _windows()
 
@@ -59,13 +71,18 @@ def convertir_en_pdf(docx: Path, dossier: Path, delai: float = 120) -> Path:
     else:
         raise ConversionImpossible('aucun convertisseur')
     try:
-        resultat = subprocess.run(commande, capture_output=True, timeout=delai, env=env)
-    except subprocess.TimeoutExpired:
-        raise ConversionImpossible('délai dépassé') from None
+        processus = subprocess.Popen(commande, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
+                                     start_new_session=not _windows())
     except FileNotFoundError:
         raise ConversionImpossible('aucun convertisseur') from None
+    try:
+        _, sortie_erreur = processus.communicate(timeout=delai)
+    except subprocess.TimeoutExpired:
+        _arreter(processus)
+        processus.communicate()
+        raise ConversionImpossible('délai dépassé') from None
     if not sortie.is_file():
-        erreur = (resultat.stderr or b'').decode('utf-8', 'replace').strip()[:300]
+        erreur = (sortie_erreur or b'').decode('utf-8', 'replace').strip()[:300]
         raise ConversionImpossible(f'échec de la conversion : {erreur}')
     return sortie
 

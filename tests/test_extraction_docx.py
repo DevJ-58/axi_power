@@ -74,12 +74,24 @@ def test_docx_sommaire_ignore(tmp_path):
 def test_conversion_trop_longue(monkeypatch, tmp_path):
     faire_docx(tmp_path / 'a.docx', [('para', 'Bonjour')])
     monkeypatch.setattr(conversion, '_soffice', lambda: 'soffice')
+    arretes = []
 
-    def lent(*a, **k):
-        raise subprocess.TimeoutExpired('soffice', 1)
-    monkeypatch.setattr(conversion.subprocess, 'run', lent)
+    class Bloque:
+        pid = 4242
+
+        def __init__(self, *a, **k):
+            self.appels = 0
+
+        def communicate(self, timeout=None):
+            self.appels += 1
+            if self.appels == 1:
+                raise subprocess.TimeoutExpired('soffice', timeout)
+            return b'', b''
+    monkeypatch.setattr(conversion.subprocess, 'Popen', Bloque)
+    monkeypatch.setattr(conversion, '_arreter', lambda p: arretes.append(p.pid))
     with pytest.raises(ConversionImpossible, match='délai'):
         convertir_en_pdf(tmp_path / 'a.docx', tmp_path / 'travail', delai=1)
+    assert arretes == [4242]  # le convertisseur et ses enfants sont arrêtés
 
 
 def test_aucun_convertisseur(monkeypatch, tmp_path):

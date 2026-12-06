@@ -72,3 +72,26 @@ def test_legende_avec_tiret_long_et_convention(tmp_path):
     im = next(b for b in d.blocs if b.type == 'image')
     assert {b.texte: b.lie_a for b in d.blocs if b.type == 'legende'} == {
         'Tableau 1 — Coûts': t1.id, 'Tableau 2 — Délais': t2.id, 'Figure 1 — Parcelle': im.id}
+
+
+def test_legende_en_gras_sous_une_image(tmp_path):
+    faire_pdf(tmp_path / 'g.pdf', [[('para', LONG), ('image', (200, 120)), ('gras', 'Figure 1 : Carte de la zone'),
+                                    ('para', LONG)]])
+    d = extraire_pdf(tmp_path / 'g.pdf', tmp_path / 'img')
+    assert not any(b.type == 'titre' for b in d.blocs)
+    im = next(b for b in d.blocs if b.type == 'image')
+    assert [(b.texte, b.lie_a) for b in d.blocs if b.type == 'legende'] == [('Figure 1 : Carte de la zone', im.id)]
+
+
+def test_deux_colonnes_lues_l_une_apres_l_autre(tmp_path):
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    c = canvas.Canvas(str(tmp_path / 'c.pdf'), pagesize=A4)
+    c.setFont('Helvetica', 11)
+    for i in range(20):
+        c.drawString(60, 760 - i * 15, f'Gauche ligne {i} du texte')
+        c.drawString(320, 760 - i * 15, f'Droite ligne {i} du texte')
+    c.save()
+    d = extraire_pdf(tmp_path / 'c.pdf', tmp_path / 'img')
+    texte = ' '.join(b.texte for b in d.blocs)
+    assert texte.index('Gauche ligne 19') < texte.index('Droite ligne 0')

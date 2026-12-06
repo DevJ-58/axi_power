@@ -15,6 +15,7 @@ IMAGE_PAGE_MAX = 0.90   # au-delà, l'image couvre la page (page scannée)
 PAGE_VIDE = 30          # caractères : en dessous, la page est « sans texte »
 PART_SCANNEE = 0.60
 TEXTE_MIN = 200
+PIXELS_MAX = 4_000_000  # une image rendue ne dépasse jamais 4 Mpx (mémoire du travailleur)
 TITRE_MAX = 150        # caractères : au-delà, c'est une phrase, pas un titre
 
 
@@ -57,13 +58,13 @@ def lignes_de_page(page, numero: int, exclure=()) -> list[Ligne]:
         return any(x0 - 1 <= m['x0'] and m['x1'] <= x1 + 1 and t - 1 <= m['top'] and m['bottom'] <= b + 1
                    for x0, t, x1, b in exclure)
 
-    mots = sorted((m for m in mots if not dedans(m)), key=lambda m: (round(m['top']), m['x0']))
-    groupes: list[list[dict]] = []
-    for m in mots:
-        if groupes and abs(groupes[-1][0]['top'] - m['top']) <= 3:
-            groupes[-1].append(m)
-        else:
-            groupes.append([m])
+    mots = [m for m in mots if not dedans(m)]
+    milieu = float(page.width) / 2
+    if _deux_colonnes(mots, milieu):  # colonne de gauche entière, puis colonne de droite
+        groupes = (_grouper([m for m in mots if m['x0'] < milieu])
+                   + _grouper([m for m in mots if m['x0'] >= milieu]))
+    else:
+        groupes = _grouper(mots)
     lignes = []
     for g in groupes:
         g.sort(key=lambda m: m['x0'])
@@ -75,6 +76,30 @@ def lignes_de_page(page, numero: int, exclure=()) -> list[Ligne]:
                             min(m['top'] for m in g), max(m['bottom'] for m in g),
                             min(m['x0'] for m in g), max(m['x1'] for m in g)))
     return lignes
+
+
+def _grouper(mots: list[dict]) -> list[list[dict]]:
+    """Mots regroupés en lignes, à 3 pt près, de haut en bas."""
+    groupes: list[list[dict]] = []
+    for m in sorted(mots, key=lambda m: (round(m['top']), m['x0'])):
+        if groupes and abs(groupes[-1][0]['top'] - m['top']) <= 3:
+            groupes[-1].append(m)
+        else:
+            groupes.append([m])
+    return groupes
+
+
+def _deux_colonnes(mots: list[dict], milieu: float) -> bool:
+    """Vrai si presque aucune ligne ne touche une bande vide au milieu de la page et qu'au moins 5 lignes ont du texte des deux côtés."""
+    lignes = _grouper(mots)
+    if not lignes:
+        return False
+    def dans_la_gouttiere(m):  # une vraie gouttière fait au moins 24 pt ; une espace entre deux mots, 3 pt
+        return m['x0'] < milieu + 12 and m['x1'] > milieu - 12
+    traversent = sum(1 for g in lignes if any(dans_la_gouttiere(m) for m in g))
+    deux_cotes = sum(1 for g in lignes if not any(dans_la_gouttiere(m) for m in g)
+                     and any(m['x1'] <= milieu for m in g) and any(m['x0'] >= milieu for m in g))
+    return deux_cotes >= 5 and traversent <= len(lignes) * 0.1
 
 
 def _cle_repetition(texte: str) -> str:
@@ -114,7 +139,7 @@ def taille_du_corps(lignes: list[Ligne]) -> float:
 
 def est_titre(l: Ligne, corps: float, largeur_page: float | None = None) -> bool:
     t = l.texte.strip()
-    if not t or len(t) > TITRE_MAX or RE_SOMMAIRE.search(t) or RE_NUMERO_PAGE.match(t):
+    if not t or len(t) > TITRE_MAX or RE_SOMMAIRE.search(t) or RE_NUMERO_PAGE.match(t) or RE_LEGENDE.match(t):
         return False
     if l.taille >= corps * 1.15:
         return True
@@ -190,6 +215,7 @@ def elements_texte(lignes: list[Ligne], corps: float) -> list[Element]:
             continuer = (dernier is not None and dernier.type == 'paragraphe' and precedente is not None
                          and precedente.page == l.page and not est_titre(precedente, corps, largeur_max[l.page])
                          and abs(precedente.taille - l.taille) < .6
+                         and not RE_LEGENDE.match(l.texte) and not RE_LEGENDE.match(dernier.texte)
                          and l.top - precedente.top <= interligne * 1.3
                          and not (precedente.texte.rstrip().endswith(('.', '!', '?', ':'))
                                   and (precedente.x1 - precedente.x0) < largeur_max[l.page] * 0.85))
@@ -261,7 +287,12 @@ def _images(page, numero: int, dossier_images: Path) -> list[Element]:
         n += 1
         nom = f'p{numero:03d}_{n}.png'
         dossier_images.mkdir(parents=True, exist_ok=True)
-        page.crop((x0, top, x1, bottom)).to_image(resolution=150).save(dossier_images / nom)
+        resolution = min(150, 72 * (PIXELS_MAX / (w * h)) ** 0.5)
+        try:
+            page.crop((x0, top, x1, bottom)).to_image(resolution=resolution).save(dossier_images / nom)
+        except Exception:
+            n -= 1
+            continue  # image impossible à rendre : on la laisse de côté plutôt que d'en inventer une
         elements.append(Element(numero, top, 'image', bottom, image=nom))
     return elements
 
