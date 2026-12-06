@@ -34,8 +34,9 @@ def _entier(valeur) -> int | None:
         return None
     if isinstance(valeur, int):
         return valeur
-    if isinstance(valeur, str) and valeur.strip().isascii() and valeur.strip().isdigit():
-        return int(valeur.strip())
+    texte = valeur.strip() if isinstance(valeur, str) else ''
+    if 0 < len(texte) <= 3 and texte.isascii() and texte.isdigit():  # court : int() ne peine jamais
+        return int(texte)
     return None
 
 
@@ -45,12 +46,12 @@ def verifier_style(corps: object) -> tuple[dict, dict[str, str]]:
         return {}, {'corps': MESSAGES_STYLE['corps']}
     erreurs = {}
     template = corps.get('template')
-    if template not in TEMPLATES:
+    if not isinstance(template, str) or template not in TEMPLATES:  # une liste ou un objet : refusé, pas 500
         erreurs['template'] = MESSAGES_STYLE['template']
     elif template not in TEMPLATES_PRETS:
         erreurs['template'] = MESSAGES_STYLE['template_bientot']
     palette = corps.get('palette')
-    if palette not in PALETTES:
+    if not isinstance(palette, str) or palette not in PALETTES:
         erreurs['palette'] = MESSAGES_STYLE['palette']
     nb = _entier(corps.get('nb_diapos'))
     if nb is None or not DIAPOS_MIN <= nb <= DIAPOS_MAX:
