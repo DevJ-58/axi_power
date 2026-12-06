@@ -51,15 +51,14 @@ function Formulaire({ code }) {
     if (premier) document.getElementById(IDS[premier])?.focus()
   }, [erreurs])
 
-  function changer(modif) {
-    const suite = { ...choix, ...modif }
-    setChoix(suite)
-    ecrireStyle(code, suite)
-  }
+  // Chaque changement part du dernier état connu : deux choix rapprochés ne s'écrasent pas.
+  const changer = modif => setChoix(avant => ({ ...avant, ...modif }))
+
+  // Le brouillon suit les choix : un rafraîchissement les reprend.
+  useEffect(() => { ecrireStyle(code, choix) }, [code, choix])
 
   async function lancer() {
     setEnvoi(true); setAlerte(''); setErreurs({})
-    ecrireStyle(code, choix)
     try {
       await enregistrerStyle(code, { template: choix.template, palette: choix.palette, nb_diapos: choix.nb })
       naviguer('/creer/analyse')

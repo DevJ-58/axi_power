@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.jsx'
 
@@ -143,4 +143,19 @@ test('sans commande : retour à l écran 1', async () => {
   serveur()
   ouvrir()
   expect(await screen.findByText('Dépose ton mémoire ici')).toBeInTheDocument()
+})
+
+test('deux choix très rapprochés : aucun n est perdu', async () => {
+  const fetch = serveur()
+  ouvrir()
+  await screen.findByText('34')
+  act(() => {  // un clic puis un glissement traités ensemble, avant que l'écran ne se redessine
+    bouton('Bleu').click()
+    const s = curseur()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, '18')
+    s.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  lancer()
+  await screen.findByText('Étape suivante en construction.')
+  expect(corpsDuPut(fetch)).toEqual({ template: 'seve', palette: 'bleu', nb_diapos: 18 })
 })
