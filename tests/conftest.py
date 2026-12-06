@@ -30,11 +30,16 @@ def moteur_test():
 
 @pytest.fixture
 def fabrique_test(moteur_test):
-    from serveur.base import fabrique_sessions
+    from serveur.base import fabrique_sessions, requete_vidage
     from serveur.modeles import Base
+    _, schema = _url_et_schema()
     tables = [t.name for t in Base.metadata.sorted_tables if t.name != 'tarifs']
     with moteur_test.begin() as c:
-        c.execute(text('TRUNCATE ' + ', '.join(tables) + ' RESTART IDENTITY CASCADE'))
+        courant = c.execute(text('select current_schema()')).scalar()
+        if courant != schema:
+            raise RuntimeError(f'Connexion dans le schéma {courant!r} au lieu de {schema!r} : '
+                               "utiliser l'adresse « Session pooler » (port 5432) de Supabase.")
+        c.execute(text(requete_vidage(schema, tables)))
     return fabrique_sessions(moteur_test)
 
 

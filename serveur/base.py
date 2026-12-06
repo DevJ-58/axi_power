@@ -28,6 +28,14 @@ def creer_moteur(url: str, schema: str = 'public', delai_connexion: int = 20) ->
     return moteur
 
 
+def requete_vidage(schema: str, tables: list[str]) -> str:
+    """TRUNCATE qualifié par le schéma : ne dépend jamais du search_path. Refuse « public »."""
+    schema = _verifier_schema(schema)
+    if schema == 'public':
+        raise ValueError('Vider les tables de « public » est interdit : ce sont les vraies données.')
+    return 'TRUNCATE ' + ', '.join(f'{schema}.{_verifier_schema(t)}' for t in tables) + ' RESTART IDENTITY CASCADE'
+
+
 def fabrique_sessions(moteur: Engine) -> sessionmaker[Session]:
     return sessionmaker(moteur, expire_on_commit=False)
 
