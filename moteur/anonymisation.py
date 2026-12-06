@@ -7,6 +7,7 @@ Tous les e-mails et numéros de téléphone du texte sont retirés aussi, et ne 
 n'ont rien à faire sur une diapo). Les autres noms (personnes interrogées, entreprise) ne sont pas
 repérés : limite assumée et annoncée à l'étudiant.
 """
+import copy
 import re
 import unicodedata
 
@@ -126,7 +127,21 @@ def anonymiser(texte: str, connus: dict[str, str | None]) -> tuple[str, dict[str
             debut = m.end()
         morceaux.append(texte[debut:])
         texte = ''.join(morceaux)
-    return texte, table
+    return _renumeroter(texte, table)
+
+
+_REPERE = re.compile(r'\[(' + '|'.join(REPERES.values()) + r')-(\d+)\]')
+
+
+def _renumeroter(texte: str, table: dict[str, str]) -> tuple[str, dict[str, str]]:
+    """Numéros dans l'ordre d'apparition dans le texte : [ÉTUDIANT-1] est le premier rencontré."""
+    nouveaux, compte = {}, {}
+    for m in _REPERE.finditer(texte):
+        if m.group(0) not in nouveaux:
+            compte[m.group(1)] = compte.get(m.group(1), 0) + 1
+            nouveaux[m.group(0)] = f'[{m.group(1)}-{compte[m.group(1)]}]'
+    texte = _REPERE.sub(lambda m: nouveaux[m.group(0)], texte)
+    return texte, {nouveaux.get(k, k): v for k, v in table.items()}
 
 
 def reinjecter(valeur: object, table: dict[str, str]) -> object:
@@ -140,3 +155,41 @@ def reinjecter(valeur: object, table: dict[str, str]) -> object:
     if isinstance(valeur, dict):
         return {k: reinjecter(v, table) for k, v in valeur.items()}
     return valeur
+
+
+_SEPARATEUR = '\n¤¤¤\n'  # ni espace, ni apostrophe, ni tiret, ni lettre, ni chiffre : aucun repère ne le traverse
+
+
+def connus_de(commande) -> dict[str, str | None]:
+    """Les valeurs données à l'écran 2."""
+    return {'etudiant': commande.nom_etudiant, 'ecole': commande.ecole, 'encadreur': commande.encadreur,
+            'telephone': commande.whatsapp}
+
+
+def anonymiser_document(doc, connus: dict[str, str | None]):
+    """Tout le document anonymisé en une fois : un même nom a le même repère partout (une seule table).
+    Renvoie (copie anonymisée du document, table) ; l'original n'est pas modifié."""
+    copie = copy.deepcopy(doc)
+    places = []  # (objet, clé) où remettre chaque texte
+    for b in copie.blocs:
+        places.append((b, 'texte'))
+        for ligne in b.lignes or []:
+            places += [(ligne, i) for i in range(len(ligne))]
+    places += [(copie.textes_pages, i) for i in range(len(copie.textes_pages))]
+
+    def lire(objet, cle):
+        return getattr(objet, cle) if isinstance(cle, str) else objet[cle]
+
+    textes = [lire(o, c) or '' for o, c in places]
+    if any(_SEPARATEUR.strip() in t for t in textes):
+        raise ValueError('Séparateur présent dans le document.')
+    anonyme, table = anonymiser(_SEPARATEUR.join(textes), connus)
+    morceaux = anonyme.split(_SEPARATEUR)
+    if len(morceaux) != len(places):
+        raise ValueError('Découpage du document anonymisé impossible.')
+    for (objet, cle), texte in zip(places, morceaux):
+        if isinstance(cle, str):
+            setattr(objet, cle, texte)
+        else:
+            objet[cle] = texte
+    return copie, table

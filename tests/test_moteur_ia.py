@@ -146,3 +146,17 @@ def test_gemini_delai_et_nouveaux_essais(monkeypatch):
     assert options.timeout == 120_000  # millisecondes : un appel bloqué ne fige pas le travailleur
     assert options.retry_options.attempts == 4
     assert set(options.retry_options.http_status_codes) == {408, 429, 500, 502, 503, 504}
+
+
+def test_verifier_refuse_puis_accepte():
+    ia = Espion([json.dumps({'titre': 'mauvais'}), json.dumps({'titre': 'bon'})])
+    v = demander(ia, 'c', DOC, SCHEMA, verifier=lambda r: None if r['titre'] == 'bon' else 'titre faux')
+    assert v == {'titre': 'bon'} and len(ia.appels) == 2
+    assert 'titre faux' in ia.appels[1][0] and 'titre faux' not in ia.appels[0][0]
+
+
+def test_verifier_trois_refus():
+    ia = Espion([json.dumps({'titre': 'x'})] * 3)
+    with pytest.raises(ReponseInvalide):
+        demander(ia, 'c', DOC, SCHEMA, verifier=lambda r: 'non')
+    assert len(ia.appels) == 3
