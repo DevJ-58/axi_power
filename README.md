@@ -126,6 +126,19 @@ photos de pages (on ne lit pas un texte qu'il faudrait deviner).
   gardés mais ne comptent pas dans la présentation.
 - **Pas de PyMuPDF** : sa licence (AGPL) obligerait à publier le code du service.
 
+## Le site (React)
+
+Le site est dans `site/` : React + Vite, en JavaScript. Il a deux pages : l'accueil (`/`) et la
+création de la soutenance (`/creer`). L'accueil reprend la maquette `design/maquette/accueil.html`
+(mêmes textes, styles et animations GSAP).
+
+Installer (une fois) : `cd site` puis `npm install`.
+
+- `npm run dev` : le site sur http://localhost:5173. Les appels `/api` sont renvoyés vers FastAPI
+  (port 8000), qu'il faut lancer à côté : un seul domaine, pas de réglage CORS.
+- `npm test` : les tests du site (Vitest).
+- `npm run build` : la version à mettre en ligne, dans `site/dist/`.
+
 ## Choix techniques
 
 - **Morph et les anciens PowerPoint** : chaque transition est écrite avec un repli

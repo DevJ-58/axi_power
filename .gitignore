@@ -24,3 +24,7 @@ donnees/
 
 # Maquettes de conception
 .superpowers/
+
+# Site React
+site/node_modules/
+site/dist/
