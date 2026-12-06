@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>axi_power, maquette du parcours</title>
+<title>axi_power — créer ma soutenance</title>
 <link rel="icon" href="medias/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -276,7 +276,8 @@ body.etat-hors-ligne .hors-ligne{display:block}
 .squelette{border-radius:6px;background:linear-gradient(90deg,#F1ECEB 25%,#F8F5F4 50%,#F1ECEB 75%);background-size:200% 100%;animation:luit 1.3s infinite}
 @keyframes luit{to{background-position:-200% 0}}
 
-/* ── barre de la maquette (ne fait pas partie du site) ── */
+/* ── barre de revue : cachée, elle n'apparaît qu'avec ?revue dans l'adresse ── */
+body:not(.revue) .pilote{display:none!important}
 .pilote{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:100;background:#2B2626;color:#fff;border-radius:16px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;max-width:calc(100vw - 24px);box-shadow:0 18px 40px -12px rgba(0,0,0,.5);font-size:13px}
 .pilote select,.pilote button{background:#3D3737;border:0;color:#fff;border-radius:9px;padding:8px 10px;font-size:13px}
 .pilote button[aria-pressed=true]{background:#fff;color:#141010}
@@ -302,7 +303,7 @@ body.etat-hors-ligne .hors-ligne{display:block}
       <li data-pas="4"><b>4</b><span>Plan</span></li>
       <li data-pas="5"><b>5</b><span>Aperçu</span></li>
     </ol>
-    <a class="aide" href="#">Besoin d'aide ? WhatsApp</a>
+    <a class="aide" href="https://wa.me/2250767998373" target="_blank" rel="noopener">Besoin d'aide ? WhatsApp</a>
   </header>
   <div class="hors-ligne" role="status">Tu es hors ligne. Ce que tu as rempli est gardé sur ton téléphone ; l'analyse continue sur nos serveurs.</div>
 
@@ -601,9 +602,9 @@ body.etat-hors-ligne .hors-ligne{display:block}
 </div>
 </div>
 
-<!-- barre de la maquette : elle n'existe pas sur le vrai site -->
-<nav class="pilote" aria-label="Commandes de la maquette">
-  <span class="lib">Maquette</span>
+<!-- barre de revue (parcours.html?revue) : elle n'existe pas pour les étudiants -->
+<nav class="pilote" aria-label="Commandes de revue">
+  <span class="lib">Revue</span>
   <select id="p-ecran" aria-label="Écran">
     <option value="e-envoi">1 Document</option><option value="e-infos">2 Informations</option><option value="e-style">3 Style</option>
     <option value="e-analyse">4 Analyse</option><option value="e-plan">5 Plan</option><option value="e-apercu">6 Aperçu et paiement</option>
@@ -617,6 +618,7 @@ body.etat-hors-ligne .hors-ligne{display:block}
 
 <script>
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+if(new URLSearchParams(location.search).has('revue'))document.body.classList.add('revue');
 
 /* ── données de l'exemple fictif ── */
 const PARTIES=[
