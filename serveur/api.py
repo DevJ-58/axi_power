@@ -3,7 +3,9 @@ import math
 from collections.abc import Iterator
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, Request, UploadFile
+import re
+
+from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select, text
@@ -13,9 +15,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from extraction.refus import FichierRefuse
 from extraction.verifier import TAILLE_MAX
 from serveur.envois import MIO, effacer_envoi, enregistrer_envoi, etat_envoi
-from serveur.modeles import Tarif
+from serveur.informations import (LOGO_MAX, MESSAGES_CHAMPS, CommandeFermee, LogoRefuse, a_un_logo,
+                                  enregistrer_informations, preparer_logo, verifier_informations,
+                                  verifier_ouverte)
+from serveur.modeles import Commande, Tarif
 
 MARGE_MULTIPART = 64 * 1024  # en-têtes du formulaire autour du fichier
+ROUTE_INFOS = re.compile(r'^/api/commandes/[^/]+/informations$')
+INTROUVABLE = {'message': 'Commande introuvable.'}
 
 
 class TarifSortie(BaseModel):
@@ -27,6 +34,13 @@ class TarifSortie(BaseModel):
 def _session(request: Request) -> Iterator[Session]:
     with request.app.state.fabrique() as session:
         yield session
+
+
+def _longueur(request: Request) -> int:
+    try:
+        return int(request.headers.get('content-length', '0'))
+    except ValueError:
+        return 0
 
 
 def _refus(e: FichierRefuse) -> JSONResponse:
@@ -57,6 +71,9 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
                 longueur = 0
             if longueur > TAILLE_MAX + MARGE_MULTIPART:
                 return _refus(FichierRefuse('taille', mo=math.ceil(longueur / MIO)))
+        if request.method == 'PUT' and ROUTE_INFOS.match(request.url.path):
+            if _longueur(request) > LOGO_MAX + MARGE_MULTIPART:
+                return JSONResponse({'erreurs': {'logo': MESSAGES_CHAMPS['logo']}}, status_code=413)
         return await suite(request)
 
     @app.get('/api/sante')
@@ -91,11 +108,49 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
             raise
         return {'code': commande.code}
 
+    @app.put('/api/commandes/{code}/informations')
+    def informations(code: str, request: Request,
+                     whatsapp: str | None = Form(None), type_document: str | None = Form(None),
+                     theme: str | None = Form(None), duree: str | None = Form(None),
+                     langue: str | None = Form(None), nom_etudiant: str | None = Form(None),
+                     ecole: str | None = Form(None), encadreur: str | None = Form(None),
+                     retirer_logo: bool = Form(False), logo: UploadFile | None = File(None),
+                     session: Session = Depends(_session)):
+        commande = session.scalar(select(Commande).where(Commande.code == code))
+        if commande is None:
+            return JSONResponse(INTROUVABLE, status_code=404)
+        propres, erreurs = verifier_informations({
+            'whatsapp': whatsapp, 'type_document': type_document, 'theme': theme, 'duree': duree,
+            'langue': langue, 'nom_etudiant': nom_etudiant, 'ecole': ecole, 'encadreur': encadreur})
+        image = None
+        if logo is not None and logo.filename:
+            try:
+                image = preparer_logo(logo.file.read(LOGO_MAX + 1))
+            except LogoRefuse:
+                erreurs['logo'] = MESSAGES_CHAMPS['logo']
+        try:
+            if erreurs:  # la commande fermée passe avant les erreurs de champs
+                verifier_ouverte(commande)
+                return JSONResponse({'erreurs': erreurs}, status_code=422)
+            finition = enregistrer_informations(session, request.app.state.dossier, commande, propres,
+                                                image, retirer_logo)
+        except CommandeFermee as e:
+            session.rollback()
+            return JSONResponse({'message': e.message}, status_code=409)
+        try:
+            session.commit()
+        except BaseException:
+            session.rollback()
+            finition.annuler()
+            raise
+        finition.valider()
+        return {'enregistre': True, 'logo': a_un_logo(session, commande)}
+
     @app.get('/api/commandes/{code}/envoi')
     def envoi(code: str, session: Session = Depends(_session)):
         etat = etat_envoi(session, code)
         if etat is None:
-            return JSONResponse({'message': 'Commande introuvable.'}, status_code=404)
+            return JSONResponse(INTROUVABLE, status_code=404)
         return etat
 
     return app
