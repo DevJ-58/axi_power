@@ -165,6 +165,25 @@ Le code de la commande reste dans l'onglet (`sessionStorage`) : un rafraîchisse
 reprend l'envoi au lieu de le perdre. Les fichiers envoyés sont rangés dans `donnees/` (ignoré par
 git) et supprimés au bout de 7 jours.
 
+### L'écran 2 « Toi et ta soutenance »
+
+Après « Continuer » sur l'écran 1, l'étudiant donne son numéro WhatsApp, le type de document, le
+thème, la durée, la langue des diapos, son nom, son école, l'encadreur (facultatif) et le logo de
+l'école (facultatif, PNG ou JPEG de 2 Mo au maximum).
+
+- Pendant la saisie, un brouillon reste dans l'onglet (`sessionStorage`) : un rafraîchissement ne
+  perd rien. Seul le logo est à choisir à nouveau, car un navigateur ne garde pas un fichier choisi.
+- Tout part au serveur au clic sur « Continuer » (`PUT /api/commandes/{code}/informations`). Le
+  serveur vérifie chaque champ et renvoie un message sous chaque champ faux ; rien n'est enregistré
+  tant qu'un champ est faux.
+- Le numéro est accepté sous plusieurs formes (`07 00 00 00 00`, `+225…`) et rangé en `+225XXXXXXXXXX`.
+- Le logo est relu puis réenregistré en PNG dans `donnees/commandes/<code>/logo.png` ; il est
+  supprimé avec la commande, au bout de 7 jours.
+- Les informations ne changent plus une fois l'analyse commencée : l'écran affiche alors un message.
+
+Ces colonnes viennent de la migration `0003_informations` (thème, durée, nom de l'étudiant, école,
+encadreur) : lancer `.venv\Scripts\python -m alembic upgrade head` une fois avant d'essayer.
+
 ## Choix techniques
 
 - **Morph et les anciens PowerPoint** : chaque transition est écrite avec un repli
