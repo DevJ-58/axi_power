@@ -254,6 +254,28 @@ plan viennent ensuite.
   anonymisés et `table` pour remettre les noms au moment de construire les diapos.
 - **Échec** : si l'IA ne donne pas de réponse conforme, ou après 3 pannes, la commande passe en
   `echec` (`refus = 'analyse'`) ; l'étudiant n'a rien payé.
+
+## Le moteur d'analyse (morceau 3a : remplir les diapos)
+
+- **Un appel par partie du plan** (`moteur/remplir.py`, unités `r{k}`) : l'IA reçoit le texte de la
+  partie (15 000 mots au plus), les diapos du plan et les **formes permises**, choisies par le code
+  d'après le contenu réel (`moteur/formes.py`) : un tableau seulement s'il y en a un, un graphique
+  seulement sur une colonne de nombres, une image seulement si la partie en a. Les cellules, les
+  valeurs des graphiques et les légendes sont recopiées du document par le code, jamais par l'IA.
+- **Contrôles** : nombre de diapos du plan, bornes de chaque forme, longueurs mesurées **après remise
+  des vrais noms** (`LIMITES`, calées sur le générateur), notes entre 50 % et 150 % du budget, aucun
+  `[E-MAIL]` ni `[TÉLÉPHONE]`. Un chiffre absent des pages de la diapo (ou de la page suivante) fait
+  redemander 2 fois ; au 3e essai la diapo est acceptée et **bloquée** (`bloquee`) avec une alerte.
+  Une analyse n'échoue jamais pour un seul chiffre (`moteur/nombres.py`).
+- **Notes de l'orateur** (`moteur/notes.py`) : la durée est partagée entre les diapos parlées (contenu
+  et conclusion 1, couverture et sommaire 0,5, intercalaire 0,25), à 130 mots par minute.
+- **Notes des diapos fixes** (`moteur/fixes.py`) : couverture, sommaire, intercalaires, conclusion, en
+  un dernier appel.
+- **Empreinte** : chaque unité garde l'empreinte de sa partie du plan ; si le plan change (écran Plan),
+  seule la partie changée est refaite.
+- **Résultat** (`moteur/soutenance.py`) : `soutenance.json` au format du générateur, vrais noms remis
+  **à ce moment seulement** ; `alertes` ajoutées à `analyse.json` (chiffre inconnu, doublon, partie
+  manquante, écart) ; la commande passe `plan_pret`.
 - Le générateur ne sait pas encore faire la trame courte : c'est au morceau 3.
 
 ## Choix techniques

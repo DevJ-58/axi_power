@@ -198,3 +198,11 @@ def diapos_finales(reponse: dict, plan: dict, r: Ressources, doc: DocumentExtrai
             d['bloquee'] = {'raison': 'chiffre_inconnu', 'nombres': manquants}
         sortie.append(d)
     return sortie
+
+
+def entree_remplir(doc: DocumentExtrait, structure: Structure, partie: PartiePlan, plan: dict) -> str:
+    """Ce qui est envoyé à l'IA : la partie du plan (une ligne JSON), puis le texte de la partie."""
+    import json
+    tete = {'partie': plan.get('titre', ''), 'accroche': plan.get('accroche', ''),
+            'diapos': [{'titre': d['titre'], 'pages': d['pages']} for d in plan.get('diapos') or []]}
+    return json.dumps(tete, ensure_ascii=False) + '\n\n' + texte_partie(doc, structure, partie, plan)
