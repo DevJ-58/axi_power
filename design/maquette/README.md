@@ -9,3 +9,16 @@ Ouvrir `accueil.html` dans un navigateur (connexion internet nécessaire pour le
   à partir de l'exemple fictif. Aucune image de tiers.
 
 C'est une maquette : le site réel sera reconstruit proprement à partir de ce rendu.
+
+# Maquette du parcours (validée le 6 décembre 2026)
+
+Ouvrir `parcours.html`. Les 8 écrans : document, informations, style, analyse, plan, aperçu et
+paiement, livraison, suivi. La barre « Maquette » en bas (changer d'écran, voir les états
+chargement, erreur, attente, payé, hors ligne, vue téléphone) n'existe pas sur le vrai site.
+
+- Signature : la fiche de commande qui se remplit d'écran en écran (à droite sur ordinateur,
+  barre noire en bas sur téléphone).
+- Contenu : l'exemple fictif « Irriguer juste » et ses vraies diapos (`medias/p03.jpg` à `p28.jpg`),
+  pages sources et extraits fictifs.
+- À définir : la règle entre durée de soutenance et nombre de diapos conseillé (20 pour 15 min
+  est provisoire).

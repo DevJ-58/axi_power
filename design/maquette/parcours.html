@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>axi_power, maquette du parcours</title>
+<link rel="icon" href="medias/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{
+  --blanc:#FFFFFF; --rouge:#C8121F; --noir:#141010; --rose:#F3E3E0;
+  --gris:rgba(20,16,16,.62); --trait:rgba(20,16,16,.12); --fond:#FBF7F6;
+  --vert:#1E7A46; --r:9px; --marge:clamp(18px,4.5vw,56px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:#E9E4E3;color:var(--noir);font:400 16px/1.55 Archivo,system-ui,sans-serif}
+img{display:block;max-width:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--rouge);outline-offset:2px}
+.anton{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:.95;letter-spacing:.005em}
+.serif{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400}
+.visuel-masque{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ── l'application (le cadre téléphone la rétrécit) ── */
+.scene{min-height:100svh;display:flex;justify-content:center;transition:padding .4s}
+.app{width:100%;background:var(--blanc);container-type:inline-size;position:relative;min-height:100svh;transition:width .45s cubic-bezier(.6,0,.2,1)}
+body.tel .scene{padding:28px 0 120px}
+body.tel .app{width:390px;min-height:800px;height:844px;overflow:auto;border-radius:38px;box-shadow:0 0 0 10px var(--noir),0 40px 80px -20px rgba(20,16,16,.45)}
+
+/* ── en-tête ── */
+.tete{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);display:flex;align-items:center;gap:16px;padding:14px var(--marge);border-bottom:1px solid var(--trait)}
+.tete .logo{height:26px;width:auto;color:var(--noir)}
+.etapes{display:flex;gap:6px;margin-left:auto;list-style:none;font-size:14px}
+.etapes li{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;color:var(--gris)}
+.etapes li b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;border:1.5px solid var(--trait)}
+.etapes li.fait b{background:var(--noir);border-color:var(--noir);color:#fff}
+.etapes li.ici{background:var(--rose);color:var(--noir)}
+.etapes li.ici b{background:var(--rouge);border-color:var(--rouge);color:#fff}
+.aide{font-size:14px;text-decoration:none;color:var(--gris);white-space:nowrap}
+.tete .etapes + .aide{margin-left:8px}
+.tete .aide:only-of-type{margin-left:auto}
+@container (max-width:760px){
+  .etapes li span{display:none}
+  .etapes li{padding:0}
+  .etapes li.ici{background:none}
+  .aide{display:none}
+}
+
+/* ── mise en page : contenu + fiche ── */
+.ecran{display:none;animation:entre .45s cubic-bezier(.2,.8,.2,1)}
+.ecran.actif{display:block}
+@keyframes entre{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.grille{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;padding:36px var(--marge) 140px;max-width:1240px;margin:0 auto}
+@container (min-width:960px){
+  .grille.avec-fiche{grid-template-columns:minmax(0,1fr) 330px;gap:56px;padding-bottom:80px}
+}
+.titre-ecran{font-size:clamp(40px,7.5cqi,76px);text-transform:uppercase;margin-bottom:12px}
+.chapo{font-size:18px;max-width:560px;color:var(--gris);margin-bottom:30px}
+.chapo b{color:var(--noir);font-weight:600}
+
+/* ── la fiche de commande ── */
+.fiche{position:sticky;top:90px;align-self:start;background:var(--rose);border-radius:var(--r);padding:22px 22px 18px;display:none}
+@container (min-width:960px){.fiche{display:block}}
+.fiche h3{font:600 14px/1.2 Archivo,sans-serif;color:var(--gris);margin-bottom:14px;display:flex;justify-content:space-between}
+.fiche dl{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;font-size:15px}
+.fiche dt{color:var(--gris)}
+.fiche dd{text-align:right;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fiche dd.vide{color:rgba(20,16,16,.35);font-weight:400}
+.fiche dd.neuf{animation:neuf 1.2s ease}
+@keyframes neuf{0%{background:var(--blanc)}100%{background:transparent}}
+.fiche .total{margin-top:16px;padding-top:14px;border-top:1px dashed rgba(20,16,16,.28);display:flex;justify-content:space-between;align-items:baseline}
+.fiche .total span{color:var(--gris);font-size:15px}
+.fiche .total b{font:400 36px/1 Anton,sans-serif}
+.fiche .code{margin-top:14px;background:var(--blanc);border-radius:7px;padding:10px 12px;font-size:13px;color:var(--gris)}
+.fiche .code b{display:block;font:600 19px/1.3 Archivo,sans-serif;letter-spacing:.06em;color:var(--noir)}
+.fiche .prive{margin-top:14px;font-size:13px;color:var(--gris);display:flex;gap:8px}
+/* version téléphone : barre en bas */
+.barre-fiche{position:sticky;bottom:0;z-index:15;background:var(--noir);color:var(--blanc);display:flex;align-items:center;gap:12px;padding:12px var(--marge);margin-top:-1px}
+.barre-fiche .info{font-size:13px;line-height:1.3;color:rgba(255,255,255,.7);min-width:0}
+.barre-fiche .info b{display:block;color:#fff;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barre-fiche .prix{font:400 26px/1 Anton,sans-serif;margin-left:auto;white-space:nowrap}
+@container (min-width:960px){.barre-fiche{display:none}}
+
+/* ── éléments communs ── */
+.bouton{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:700 17px/1 Archivo,sans-serif;background:var(--rouge);color:var(--blanc);border:0;border-radius:999px;padding:19px 28px;text-decoration:none;transition:transform .2s,background .2s}
+.bouton:hover{transform:translateY(-2px)}
+.bouton:disabled{background:#D9D2D1;color:#fff;cursor:not-allowed;transform:none}
+.bouton.noir{background:var(--noir)}
+.bouton.clair{background:transparent;color:var(--noir);box-shadow:inset 0 0 0 1.5px var(--noir)}
+.bouton.petit{font-size:15px;padding:12px 18px}
+.actions{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;margin-top:34px}
+.actions .retour{font-size:15px;color:var(--gris);background:none;border:0;text-decoration:underline;text-underline-offset:3px}
+.carte{border:1.5px solid var(--trait);border-radius:var(--r);padding:20px}
+.alerte{display:flex;gap:14px;border-radius:var(--r);padding:16px 18px;font-size:15px;line-height:1.45}
+.alerte .ico{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px}
+.alerte.erreur{background:#FCE9EA;color:#7A0B13}.alerte.erreur .ico{background:var(--rouge);color:#fff}
+.alerte.info{background:var(--fond)}.alerte.info .ico{background:var(--noir);color:#fff}
+.alerte.ok{background:#E6F2EB;color:#0F4A29}.alerte.ok .ico{background:var(--vert);color:#fff}
+.alerte b{display:block;margin-bottom:2px}
+.etiquette{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:3px 9px;border-radius:999px;background:var(--fond);color:var(--gris);white-space:nowrap}
+.etiquette.rouge{background:#FCE9EA;color:#9B0E18}
+.etiquette.vert{background:#E6F2EB;color:#0F4A29}
+
+/* ── formulaires ── */
+.groupe{border:0;margin-bottom:30px}
+.groupe legend{font:400 24px/1 Anton,sans-serif;text-transform:uppercase;margin-bottom:6px}
+.groupe .pourquoi{font-size:14px;color:var(--gris);margin-bottom:16px}
+.champs{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@container (min-width:700px){.champs.deux{grid-template-columns:1fr 1fr}}
+.champ label{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+.champ label small{font-weight:400;color:var(--gris)}
+.champ input,.champ select,.champ textarea{width:100%;border:1.5px solid var(--trait);border-radius:var(--r);padding:13px 14px;background:var(--blanc);font-size:16px}
+.champ input:focus,.champ select:focus,.champ textarea:focus{border-color:var(--noir);outline:none}
+.champ .indic{font-size:13px;color:var(--gris);margin-top:5px;display:flex;justify-content:space-between;gap:10px}
+.champ.faux input{border-color:var(--rouge)}
+.champ.faux .indic{color:#9B0E18}
+.tel-champ{display:flex}
+.tel-champ span{border:1.5px solid var(--trait);border-right:0;border-radius:var(--r) 0 0 var(--r);padding:13px 12px;background:var(--fond);font-weight:600}
+.tel-champ input{border-radius:0 var(--r) var(--r) 0}
+.choix{display:flex;flex-wrap:wrap;gap:8px}
+.choix button{border:1.5px solid var(--trait);background:var(--blanc);border-radius:999px;padding:10px 16px;font-size:15px}
+.choix button[aria-pressed=true]{background:var(--noir);border-color:var(--noir);color:#fff}
+
+/* ── 1. envoi ── */
+.depot{display:block;cursor:pointer;position:relative;border:2px dashed rgba(20,16,16,.25);border-radius:14px;padding:clamp(28px,6cqi,64px) 24px;text-align:center;background:var(--fond);transition:border-color .2s,background .2s}
+.depot:hover,.depot.survol{border-color:var(--rouge);background:#FFF5F4}
+.depot .feuilles{width:92px;height:96px;margin:0 auto 18px;position:relative}
+.depot .feuilles i{position:absolute;width:62px;height:82px;border-radius:6px;background:var(--blanc);box-shadow:0 10px 20px -8px rgba(20,16,16,.3)}
+.depot .feuilles i:nth-child(1){left:6px;top:8px;transform:rotate(-9deg)}
+.depot .feuilles i:nth-child(2){left:24px;top:4px;transform:rotate(6deg);background:var(--rouge)}
+.depot .feuilles i:nth-child(2)::after{content:"";position:absolute;inset:auto 12px 14px;height:20px;border-radius:50%;border:4px solid #fff;width:20px;left:20px}
+.depot h2{font:400 clamp(28px,5cqi,40px)/1 Anton,sans-serif;text-transform:uppercase;margin-bottom:8px}
+.depot p{color:var(--gris);font-size:15px;margin-bottom:20px}
+.depot input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.fichier{display:flex;gap:16px;align-items:center;padding:18px;border-radius:var(--r);border:1.5px solid var(--noir)}
+.fichier .ext{flex:none;width:52px;height:64px;border-radius:6px;background:var(--rouge);color:#fff;font:400 16px/1 Anton,sans-serif;display:grid;place-items:end center;padding-bottom:10px}
+.fichier>div:nth-child(2){min-width:0}
+.fichier .nom{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fichier .meta{font-size:14px;color:var(--gris)}
+.fichier button{margin-left:auto;background:none;border:0;color:var(--gris);text-decoration:underline;font-size:14px}
+.tranches{width:100%;border-collapse:collapse;margin-top:18px;font-size:15px}
+.tranches td{padding:10px 0;border-bottom:1px solid var(--trait)}
+.tranches td+td{text-align:right;font-weight:600}
+.tranches tr.ici td{color:var(--rouge)}
+.tranches tr.ici td:first-child::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rouge);margin-right:8px;vertical-align:middle}
+
+/* ── 3. style ── */
+.modeles{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@container (min-width:700px){.modeles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.modele{border:2px solid var(--trait);border-radius:12px;background:var(--blanc);padding:8px 8px 14px;text-align:left;transition:border-color .2s,transform .2s}
+.modele:hover{transform:translateY(-3px)}
+.modele[aria-pressed=true]{border-color:var(--rouge);box-shadow:0 0 0 3px #FCE9EA}
+.modele img{border-radius:6px;aspect-ratio:16/9;object-fit:cover;width:100%}
+.modele b{display:block;font:400 26px/1 Anton,sans-serif;text-transform:uppercase;margin:12px 6px 2px}
+.modele span{display:block;font-size:14px;color:var(--gris);margin:0 6px}
+.palettes{display:flex;flex-wrap:wrap;gap:10px}
+.palette{display:flex;align-items:center;gap:10px;border:1.5px solid var(--trait);border-radius:999px;padding:6px 14px 6px 6px;background:var(--blanc);font-size:14px}
+.palette[aria-pressed=true]{border-color:var(--noir);box-shadow:inset 0 0 0 1px var(--noir)}
+.palette i{display:flex}
+.palette i em{width:22px;height:22px;border-radius:50%;margin-right:-6px;box-shadow:0 0 0 2px #fff}
+.curseur{display:flex;align-items:center;gap:18px}
+.curseur input{flex:1;accent-color:var(--rouge)}
+.curseur output{font:400 46px/1 Anton,sans-serif;min-width:60px;text-align:right}
+
+/* ── 4. analyse ── */
+.analyse{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+.suite{list-style:none;counter-reset:e}
+.suite li{display:grid;grid-template-columns:34px 1fr;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--trait)}
+.suite .pastille{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--trait);font-size:14px;color:var(--gris)}
+.suite li.fait .pastille{background:var(--noir);border-color:var(--noir);color:#fff}
+.suite li.cours .pastille{border-color:var(--rouge);border-top-color:transparent;animation:tourne 1s linear infinite}
+@keyframes tourne{to{transform:rotate(1turn)}}
+.suite li b{font-weight:600;align-self:center}
+.suite li p{grid-column:2;font-size:14px;color:var(--gris)}
+.suite li.attente b{color:var(--gris);font-weight:500}
+.jauge{height:6px;border-radius:3px;background:var(--fond);overflow:hidden;margin:6px 0 2px;grid-column:2}
+.jauge i{display:block;height:100%;background:var(--rouge);width:50%;transition:width .6s}
+.grand-code{background:var(--noir);color:var(--blanc);border-radius:12px;padding:24px}
+.grand-code small{color:rgba(255,255,255,.65);font-size:14px}
+.grand-code b{display:block;font:400 clamp(34px,7cqi,52px)/1.05 Anton,sans-serif;letter-spacing:.04em;margin:8px 0 14px}
+.grand-code p{font-size:14px;color:rgba(255,255,255,.75)}
+.grand-code .bouton{margin-top:16px}
+
+/* ── 5. plan ── */
+.plan-tete{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
+.plan-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+@container (min-width:1060px){.plan-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}}
+.partie{margin-bottom:18px}
+.partie h3{display:flex;align-items:baseline;gap:10px;font:400 22px/1.1 Anton,sans-serif;text-transform:uppercase;padding:8px 0;border-bottom:2px solid var(--noir)}
+.partie h3 small{font:400 13px/1 Archivo,sans-serif;color:var(--gris);text-transform:none;margin-left:auto}
+.partie.absente h3{border-bottom-style:dashed;border-color:var(--rouge);color:var(--rouge)}
+.diapo-ligne{display:grid;grid-template-columns:18px 88px minmax(0,1fr);gap:12px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--trait);border-radius:6px;cursor:pointer;background:var(--blanc);width:100%;text-align:left;border-left:0;border-right:0;border-top:0}
+.diapo-ligne:hover{background:var(--fond)}
+.diapo-ligne[aria-current=true]{background:var(--rose)}
+.poignee{color:rgba(20,16,16,.35);font-size:18px;line-height:1;cursor:grab;letter-spacing:-2px}
+.diapo-ligne img{border-radius:4px;aspect-ratio:16/9;object-fit:cover}
+.diapo-ligne .t{font-weight:600;font-size:15px;line-height:1.3;display:block;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.diapo-ligne .m{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.vide-partie{border:1.5px dashed var(--rouge);border-radius:var(--r);padding:14px 16px;font-size:14px;color:#7A0B13;margin-top:8px;background:#FFF7F6}
+.vide-partie .choix{margin-top:10px}
+.detail{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 92px);overflow:auto;padding-right:4px}
+@container (max-width:1059px){.detail{position:static;max-height:none;overflow:visible}}
+.detail .apercu-grand{border-radius:8px;overflow:hidden;box-shadow:0 20px 40px -18px rgba(20,16,16,.35);margin-bottom:18px}
+.source{background:var(--fond);border-left:3px solid var(--rouge);border-radius:0 var(--r) var(--r) 0;padding:12px 14px;font-size:14px;margin:6px 0 4px}
+.source em{font-family:"Instrument Serif",Georgia,serif;font-size:19px;line-height:1.3;display:block;margin-top:2px}
+.verifs{list-style:none;display:grid;gap:6px;font-size:14px;margin-top:10px}
+.verifs li{display:flex;gap:8px;align-items:center}
+.verifs li::before{content:"✓";width:20px;height:20px;border-radius:50%;background:var(--vert);color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+.images-doc{display:flex;gap:8px}
+.images-doc button{border:2px solid transparent;border-radius:6px;padding:0;background:none;width:76px}
+.images-doc button[aria-pressed=true]{border-color:var(--rouge)}
+.images-doc img{border-radius:4px;aspect-ratio:4/3;object-fit:cover}
+.feuille-mobile{display:none}
+
+/* ── 6. aperçu et paiement ── */
+.galerie{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@container (min-width:700px){.galerie{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.vignette{position:relative;border-radius:6px;overflow:hidden;background:#eee;aspect-ratio:16/9}
+.vignette img{width:100%;height:100%;object-fit:cover;image-rendering:auto;filter:saturate(.95)}
+.vignette::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='190' height='90'%3E%3Ctext x='8' y='56' transform='rotate(-18 95 45)' font-family='Arial' font-weight='700' font-size='17' fill='rgba(20,16,16,.24)'%3Eaperçu axi_power%3C/text%3E%3C/svg%3E")}
+.vignette span{position:absolute;left:6px;bottom:6px;z-index:2;font-size:11px;background:rgba(255,255,255,.9);border-radius:4px;padding:1px 6px}
+.regen{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:18px 0 6px;font-size:15px}
+.paiement{border:2px solid var(--noir);border-radius:12px;padding:22px}
+.paiement h3{font:400 30px/1 Anton,sans-serif;text-transform:uppercase;margin-bottom:14px}
+.ligne-prix{display:flex;justify-content:space-between;gap:12px;font-size:15px;padding:7px 0}
+.ligne-prix.remise{color:var(--vert)}
+.ligne-prix.tot{border-top:1.5px solid var(--noir);margin-top:6px;padding-top:12px;font-weight:700;font-size:17px}
+.ligne-prix.tot b{font:400 34px/1 Anton,sans-serif}
+.moyens{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 18px}
+.moyens span{border:1.5px solid var(--trait);border-radius:7px;padding:6px 10px;font-size:13px;font-weight:600}
+.paiement .bouton{width:100%}
+.paiement .petit-txt{font-size:13px;color:var(--gris);margin-top:10px}
+.etat-paie{margin-top:16px}
+.pay-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:26px}
+@container (min-width:960px){.pay-cols{grid-template-columns:minmax(0,1fr) 340px}.paiement{position:sticky;top:90px}}
+
+/* ── 7. livraison ── */
+.bravo{background:var(--rouge);color:#fff;border-radius:14px;padding:clamp(24px,5cqi,48px);position:relative;overflow:hidden}
+.bravo h1{font-size:clamp(44px,9cqi,92px);text-transform:uppercase;max-width:11ch;position:relative;z-index:1}
+.bravo p{position:relative;z-index:1;max-width:460px;margin-top:12px;font-size:17px}
+.bravo img{position:absolute;right:-6%;bottom:-18%;width:min(46%,340px);opacity:.95}
+.bravo .actions{position:relative;z-index:1}
+.bravo .bouton{background:#fff;color:var(--rouge)}
+.bravo .bouton.clair{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px #fff}
+.livrables{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:22px}
+@container (min-width:800px){.livrables{grid-template-columns:1.3fr 1fr}}
+.question{padding:14px 0;border-bottom:1px solid var(--trait)}
+.question b{display:block}
+.question p{font-size:14px;color:var(--gris);margin-top:3px}
+.parrain-code{display:flex;align-items:center;gap:12px;background:var(--fond);border-radius:var(--r);padding:12px 14px;margin:12px 0}
+.parrain-code b{font-size:20px;letter-spacing:.06em}
+.parrain-code button{margin-left:auto}
+.carte h3{font:400 24px/1 Anton,sans-serif;text-transform:uppercase;margin-bottom:8px}
+.carte p{font-size:15px}
+.carte p.gris{color:var(--gris);font-size:14px}
+
+/* ── 8. suivi ── */
+.suivi{max-width:520px}
+.chrono{list-style:none;margin-top:24px;border-left:2px solid var(--trait);padding-left:22px}
+.chrono li{position:relative;padding:0 0 20px}
+.chrono li::before{content:"";position:absolute;left:-29px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--blanc);border:2px solid var(--trait)}
+.chrono li.fait::before{background:var(--noir);border-color:var(--noir)}
+.chrono li.ici::before{background:var(--rouge);border-color:var(--rouge);box-shadow:0 0 0 5px #FCE9EA}
+.chrono li b{display:block}
+.chrono li span{font-size:14px;color:var(--gris)}
+
+/* ── états ── */
+[data-etat]{display:none}
+[data-etat].vu{display:block}
+.hors-ligne{position:sticky;top:55px;z-index:19;background:var(--noir);color:#fff;font-size:14px;padding:10px var(--marge);display:none}
+body.etat-hors-ligne .hors-ligne{display:block}
+.squelette{border-radius:6px;background:linear-gradient(90deg,#F1ECEB 25%,#F8F5F4 50%,#F1ECEB 75%);background-size:200% 100%;animation:luit 1.3s infinite}
+@keyframes luit{to{background-position:-200% 0}}
+
+/* ── barre de la maquette (ne fait pas partie du site) ── */
+.pilote{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:100;background:#2B2626;color:#fff;border-radius:16px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;max-width:calc(100vw - 24px);box-shadow:0 18px 40px -12px rgba(0,0,0,.5);font-size:13px}
+.pilote select,.pilote button{background:#3D3737;border:0;color:#fff;border-radius:9px;padding:8px 10px;font-size:13px}
+.pilote button[aria-pressed=true]{background:#fff;color:#141010}
+.pilote .sep{width:1px;height:22px;background:#555}
+.pilote .lib{color:#BDB5B4;padding:0 4px}
+@media (max-width:600px){.pilote{left:8px;right:8px;transform:none;bottom:74px;padding:6px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;border-radius:12px;opacity:.94}.pilote .lib,.pilote .sep,#p-tel{display:none}.pilote select,.pilote button{padding:6px 8px;white-space:nowrap}#p-etats{flex-wrap:nowrap!important}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="scene">
+<div class="app" id="app">
+
+  <header class="tete">
+    <a href="#" aria-label="axi_power, accueil"><svg class="logo" role="img" aria-label="axi_power" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 984 256"><path fill="#C8121F" fill-rule="evenodd" transform="translate(0.00,0.00) scale(1.0)" d="M45.00,150.00 A75,75 0 1 0 195.00,150.00 A75,75 0 1 0 45.00,150.00 Z M82.00,150.00 A38,38 0 1 1 158.00,150.00 A38,38 0 1 1 82.00,150.00 Z"/><path fill="#C8121F" fill-rule="evenodd" transform="translate(0.00,0.00) scale(1.0)" d="M180.00,76.00 H180.00 A17.0,17.0 0 0 1 197.00,93.00 V207.00 A17.0,17.0 0 0 1 180.00,224.00 H180.00 A17.0,17.0 0 0 1 163.00,207.00 V93.00 A17.0,17.0 0 0 1 180.00,76.00 Z"/><path fill="#C8121F" fill-rule="evenodd" transform="translate(0.00,0.00) scale(1.0)" d="M106.00,147.00 A14,14 0 1 0 134.00,147.00 A14,14 0 1 0 106.00,147.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(268.00,113.00) scale(0.74)" d="M0.00,50.00 A50,50 0 1 0 100.00,50.00 A50,50 0 1 0 0.00,50.00 Z M24.00,50.00 A26,26 0 1 1 76.00,50.00 A26,26 0 1 1 24.00,50.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(268.00,113.00) scale(0.74)" d="M88.00,0.00 H88.00 A12.0,12.0 0 0 1 100.00,12.00 V88.00 A12.0,12.0 0 0 1 88.00,100.00 H88.00 A12.0,12.0 0 0 1 76.00,88.00 V12.00 A12.0,12.0 0 0 1 88.00,0.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(350.88,113.00) scale(0.74)" d="M0.00,0.00 L27.00,0.00 L92.00,100.00 L65.00,100.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(350.88,113.00) scale(0.74)" d="M92.00,0.00 L65.00,0.00 L0.00,100.00 L27.00,100.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(429.32,113.00) scale(0.74)" d="M12.00,0.00 H12.00 A12.0,12.0 0 0 1 24.00,12.00 V88.00 A12.0,12.0 0 0 1 12.00,100.00 H12.00 A12.0,12.0 0 0 1 0.00,88.00 V12.00 A12.0,12.0 0 0 1 12.00,0.00 Z"/><path fill="#C8121F" fill-rule="evenodd" transform="translate(429.32,113.00) scale(0.74)" d="M-1.00,-32.00 A13,13 0 1 0 25.00,-32.00 A13,13 0 1 0 -1.00,-32.00 Z"/><path fill="#C8121F" fill-rule="evenodd" transform="translate(454.48,113.00) scale(0.74)" d="M4.00,88.00 H68.00 A4,4 0 0 1 72.00,92.00 V106.00 A4,4 0 0 1 68.00,110.00 H4.00 A4,4 0 0 1 0.00,106.00 V92.00 A4,4 0 0 1 4.00,88.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(515.16,113.00) scale(0.74)" d="M12.00,0.00 H12.00 A12.0,12.0 0 0 1 24.00,12.00 V138.00 A12.0,12.0 0 0 1 12.00,150.00 H12.00 A12.0,12.0 0 0 1 0.00,138.00 V12.00 A12.0,12.0 0 0 1 12.00,0.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(515.16,113.00) scale(0.74)" d="M12.00,50.00 A50,50 0 1 0 112.00,50.00 A50,50 0 1 0 12.00,50.00 Z M36.00,50.00 A26,26 0 1 1 88.00,50.00 A26,26 0 1 1 36.00,50.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(608.40,113.00) scale(0.74)" d="M0.00,50.00 A50,50 0 1 0 100.00,50.00 A50,50 0 1 0 0.00,50.00 Z M24.00,50.00 A26,26 0 1 1 76.00,50.00 A26,26 0 1 1 24.00,50.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(689.80,113.00) scale(0.74)" d="M0.00,0.00 L24.00,0.00 L47.00,100.00 L23.00,100.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(689.80,113.00) scale(0.74)" d="M23.00,100.00 L47.00,100.00 L82.00,0.00 L58.00,0.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(689.80,113.00) scale(0.74)" d="M58.00,0.00 L82.00,0.00 L117.00,100.00 L93.00,100.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(689.80,113.00) scale(0.74)" d="M93.00,100.00 L117.00,100.00 L152.00,0.00 L128.00,0.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(809.68,113.00) scale(0.74)" d="M87.16,83.46 A50,50 0 1 1 99.24,58.68 L75.61,54.51 A26,26 0 1 0 69.32,67.40 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(809.68,113.00) scale(0.74)" d="M5.00,39.00 H95.00 A3,3 0 0 1 98.00,42.00 V54.00 A3,3 0 0 1 95.00,57.00 H5.00 A3,3 0 0 1 2.00,54.00 V42.00 A3,3 0 0 1 5.00,39.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(894.04,113.00) scale(0.74)" d="M12.00,0.00 H12.00 A12.0,12.0 0 0 1 24.00,12.00 V88.00 A12.0,12.0 0 0 1 12.00,100.00 H12.00 A12.0,12.0 0 0 1 0.00,88.00 V12.00 A12.0,12.0 0 0 1 12.00,0.00 Z"/><path fill="#141010" fill-rule="evenodd" transform="translate(894.04,113.00) scale(0.74)" d="M12.00,50.00 A50,50 0 0 1 80.73,3.64 L71.74,25.89 A26,26 0 0 0 36.00,50.00 Z"/></svg></a>
+    <ol class="etapes" id="etapes" aria-label="Étapes de la commande">
+      <li data-pas="1"><b>1</b><span>Document</span></li>
+      <li data-pas="2"><b>2</b><span>Informations</span></li>
+      <li data-pas="3"><b>3</b><span>Style</span></li>
+      <li data-pas="4"><b>4</b><span>Plan</span></li>
+      <li data-pas="5"><b>5</b><span>Aperçu</span></li>
+    </ol>
+    <a class="aide" href="#">Besoin d'aide ? WhatsApp</a>
+  </header>
+  <div class="hors-ligne" role="status">Tu es hors ligne. Ce que tu as rempli est gardé sur ton téléphone ; l'analyse continue sur nos serveurs.</div>
+
+  <!-- ═════════ 1. DOCUMENT ═════════ -->
+  <section class="ecran" id="e-envoi" data-pas="1" aria-labelledby="t-envoi">
+    <div class="grille avec-fiche">
+      <div>
+        <h1 class="titre-ecran anton" id="t-envoi">Ton document</h1>
+        <p class="chapo">Word ou PDF, <b>25 Mo et 200 pages au maximum</b>. Tu vois le prix avant toute analyse, et tu ne paies qu'après avoir vu tes diapos.</p>
+
+        <div data-etat="vide" class="vu">
+          <label class="depot" id="depot">
+            <div class="feuilles" aria-hidden="true"><i></i><i></i></div>
+            <h2>Dépose ton mémoire ici</h2>
+            <p>ou touche pour choisir un fichier .docx ou .pdf</p>
+            <span class="bouton noir petit">Choisir un fichier</span>
+            <input type="file" accept=".docx,.pdf" aria-label="Choisir un fichier Word ou PDF">
+          </label>
+        </div>
+
+        <div data-etat="charge">
+          <div class="fichier">
+            <div class="ext">PDF</div>
+            <div><div class="nom">memoire_irrigation_exemple.pdf</div><div class="meta">Lecture du fichier…</div>
+              <div class="squelette" style="height:8px;width:180px;margin-top:8px"></div></div>
+          </div>
+        </div>
+
+        <div data-etat="normal">
+          <div class="fichier">
+            <div class="ext">PDF</div>
+            <div><div class="nom">memoire_irrigation_exemple.pdf</div><div class="meta">34 pages, 2,1 Mo, texte lisible</div></div>
+            <button type="button" data-aller-etat="vide">Changer</button>
+          </div>
+          <table class="tranches" aria-label="Prix selon le nombre de pages">
+            <tr><td>1 à 20 pages</td><td>3 000 FCFA</td></tr>
+            <tr class="ici"><td>21 à 50 pages, ton document</td><td>5 000 FCFA</td></tr>
+            <tr><td>51 à 100 pages</td><td>8 000 FCFA</td></tr>
+            <tr><td>101 à 200 pages</td><td>12 000 FCFA</td></tr>
+          </table>
+        </div>
+
+        <div data-etat="erreur">
+          <div class="alerte erreur" role="alert"><span class="ico">!</span>
+            <div><b>Ce PDF est une suite de photos de pages.</b>On ne peut pas lire son texte, donc on ne peut rien en tirer sans inventer. Envoie le fichier Word d'origine, ou un PDF enregistré depuis Word.</div></div>
+          <div class="actions"><button class="bouton noir petit" data-aller-etat="vide">Envoyer un autre fichier</button></div>
+        </div>
+
+        <div class="actions">
+          <button class="bouton" data-suivant="e-infos" id="b-envoi" disabled>Continuer</button>
+          <span class="etiquette">Fichier privé, supprimé au bout de 7 jours</span>
+        </div>
+      </div>
+      <aside class="fiche" aria-label="Ta commande"></aside>
+    </div>
+  </section>
+
+  <!-- ═════════ 2. INFORMATIONS ═════════ -->
+  <section class="ecran" id="e-infos" data-pas="2" aria-labelledby="t-infos">
+    <div class="grille avec-fiche">
+      <form onsubmit="return false">
+        <h1 class="titre-ecran anton" id="t-infos">Toi et ta soutenance</h1>
+        <p class="chapo">Ces informations vont sur la couverture et guident le plan. Pas de compte à créer.</p>
+
+        <fieldset class="groupe">
+          <legend>Pour te retrouver</legend>
+          <p class="pourquoi">Ton numéro et ton code de suivi te permettent de reprendre ta commande pendant 7 jours.</p>
+          <div class="champ" id="c-wa">
+            <label for="wa">Numéro WhatsApp</label>
+            <div class="tel-champ"><span>+225</span><input id="wa" inputmode="tel" value="07 00 00 00 00" autocomplete="tel"></div>
+            <div class="indic"><span id="wa-msg">On ne t'écrit que pour ta commande.</span></div>
+          </div>
+        </fieldset>
+
+        <fieldset class="groupe">
+          <legend>Ta soutenance</legend>
+          <div class="champs">
+            <div class="champ"><label>Type de document</label>
+              <div class="choix" data-unique>
+                <button type="button" aria-pressed="true">Mémoire</button><button type="button" aria-pressed="false">Rapport de stage</button>
+                <button type="button" aria-pressed="false">Exposé</button><button type="button" aria-pressed="false">Projet</button></div></div>
+            <div class="champ"><label for="theme">Thème</label><input id="theme" value="Irriguer juste, récolter mieux"><div class="indic"><span>Repris du titre de ton document, modifiable.</span><span>29 / 90</span></div></div>
+            <div class="champs deux">
+              <div class="champ"><label for="duree">Durée de ta présentation</label>
+                <select id="duree"><option>10 minutes</option><option selected>15 minutes</option><option>20 minutes</option><option>30 minutes</option></select></div>
+              <div class="champ"><label>Langue des diapos</label>
+                <div class="choix" data-unique><button type="button" aria-pressed="true">Français</button><button type="button" aria-pressed="false">English</button></div></div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="groupe">
+          <legend>Sur la couverture</legend>
+          <div class="champs deux">
+            <div class="champ"><label for="nom">Ton nom</label><input id="nom" placeholder="Prénom et nom"></div>
+            <div class="champ"><label for="ecole">École ou université</label><input id="ecole" placeholder="Nom de l'établissement"></div>
+            <div class="champ"><label for="enc">Encadreur <small>(facultatif)</small></label><input id="enc" placeholder="Nom de l'encadreur"></div>
+            <div class="champ"><label for="logo">Logo de l'école <small>(facultatif)</small></label><input id="logo" type="file" accept="image/png,image/jpeg,image/svg+xml"></div>
+          </div>
+        </fieldset>
+
+        <fieldset class="groupe">
+          <legend>Un ami t'a envoyé ?</legend>
+          <div class="champ" style="max-width:340px"><label for="parrain">Code parrain <small>(facultatif)</small></label><input id="parrain" value="AXI-AMI-4821"><div class="indic" style="color:var(--vert)"><span>Code valable : 10 % de remise.</span></div></div>
+        </fieldset>
+
+        <div class="actions"><button class="bouton" data-suivant="e-style">Continuer</button><button class="retour" data-suivant="e-envoi">Retour</button></div>
+      </form>
+      <aside class="fiche" aria-label="Ta commande"></aside>
+    </div>
+  </section>
+
+  <!-- ═════════ 3. STYLE ═════════ -->
+  <section class="ecran" id="e-style" data-pas="3" aria-labelledby="t-style">
+    <div class="grille avec-fiche">
+      <div>
+        <h1 class="titre-ecran anton" id="t-style">Choisis ton style</h1>
+        <p class="chapo">Chaque template est un vrai PowerPoint modifiable, avec Morph et des objets 3D. Tu pourras tout changer dans ton fichier.</p>
+
+        <fieldset class="groupe"><legend>Template</legend>
+          <div class="modeles" data-unique id="modeles">
+            <button type="button" class="modele" aria-pressed="false" data-nom="Sève"><img src="medias/d04.jpg" alt="Diapo du template Sève"><b>Sève</b><span>Blanc et vert, aéré</span></button>
+            <button type="button" class="modele" aria-pressed="true" data-nom="Monolithe"><img src="medias/r24.jpg" alt="Diapo du template Monolithe"><b>Monolithe</b><span>Rouge et noir, contraste fort</span></button>
+            <button type="button" class="modele" aria-pressed="false" data-nom="Orbite"><img src="medias/b04.jpg" alt="Diapo du template Orbite"><b>Orbite</b><span>Bleu nuit, calme</span></button>
+          </div>
+        </fieldset>
+
+        <fieldset class="groupe"><legend>Couleurs</legend>
+          <p class="pourquoi">Trois couleurs au maximum, choisies pour rester lisibles au vidéoprojecteur.</p>
+          <div class="palettes" data-unique>
+            <button type="button" class="palette" aria-pressed="true"><i><em style="background:#C8121F"></em><em style="background:#141010"></em><em style="background:#fff;box-shadow:0 0 0 2px #fff,0 0 0 3px #ddd"></em></i>Rouge</button>
+            <button type="button" class="palette" aria-pressed="false"><i><em style="background:#0A9D52"></em><em style="background:#06331D"></em><em style="background:#fff;box-shadow:0 0 0 2px #fff,0 0 0 3px #ddd"></em></i>Vert</button>
+            <button type="button" class="palette" aria-pressed="false"><i><em style="background:#2F4BD8"></em><em style="background:#0E1630"></em><em style="background:#fff;box-shadow:0 0 0 2px #fff,0 0 0 3px #ddd"></em></i>Bleu</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="groupe"><legend>Nombre de diapos</legend>
+          <p class="pourquoi">Pour 15 minutes, on conseille environ 20 diapos. Si ton document ne suffit pas, on te le dira au lieu de remplir.</p>
+          <div class="curseur"><input type="range" min="8" max="30" value="20" id="nb" aria-label="Nombre de diapos"><output id="nb-sortie" for="nb">20</output></div>
+        </fieldset>
+
+        <div class="actions"><button class="bouton" data-suivant="e-analyse">Lancer l'analyse</button><button class="retour" data-suivant="e-infos">Retour</button></div>
+      </div>
+      <aside class="fiche" aria-label="Ta commande"></aside>
+    </div>
+  </section>
+
+  <!-- ═════════ 4. ANALYSE ═════════ -->
+  <section class="ecran" id="e-analyse" data-pas="4" aria-labelledby="t-analyse">
+    <div class="grille avec-fiche">
+      <div>
+        <h1 class="titre-ecran anton" id="t-analyse">On lit ton document</h1>
+        <p class="chapo">Compte environ 3 minutes. Tu peux fermer cette page : ton code te ramène ici.</p>
+
+        <div data-etat="normal" class="vu">
+          <div class="analyse">
+            <div class="grand-code">
+              <small>Ton code de suivi</small>
+              <b>AXI-7K2P-Q9MD</b>
+              <p>Garde-le avec ton numéro WhatsApp : ils suffisent pour reprendre ta commande.</p>
+              <button class="bouton petit" style="background:#fff;color:var(--noir)" id="copier">Copier le code</button>
+            </div>
+            <ol class="suite" id="suite" aria-live="polite">
+              <li class="fait"><span class="pastille">1</span><b>Lecture des 34 pages</b><p>Titres, paragraphes, 4 tableaux, 6 images, chaque élément avec sa page.</p></li>
+              <li class="fait"><span class="pastille">2</span><b>Repérage du plan de ton mémoire</b><p>6 parties trouvées sur 7 attendues pour un mémoire.</p></li>
+              <li class="cours"><span class="pastille"></span><b>Résumé partie par partie</b><div class="jauge"><i id="jauge"></i></div><p id="jauge-txt">Partie 3 sur 6 : La solution</p></li>
+              <li class="attente"><span class="pastille">4</span><b>Construction du plan des diapos</b></li>
+              <li class="attente"><span class="pastille">5</span><b>Contrôle : chaque chiffre doit venir de ton document</b></li>
+            </ol>
+          </div>
+          <div class="actions"><button class="bouton" data-suivant="e-plan">Voir mon plan</button><span class="etiquette">Bouton actif à la fin de l'analyse</span></div>
+        </div>
+
+        <div data-etat="attente">
+          <div class="alerte info"><span class="ico">i</span><div><b>Beaucoup de demandes en ce moment.</b>Ta commande est dans la file : environ 12 minutes. Ferme la page si tu veux, ton code te ramène ici et rien n'est perdu.</div></div>
+          <div class="grand-code" style="margin-top:20px"><small>Ton code de suivi</small><b>AXI-7K2P-Q9MD</b><p>Position dans la file : 4</p></div>
+        </div>
+
+        <div data-etat="erreur">
+          <div class="alerte erreur" role="alert"><span class="ico">!</span><div><b>Ton document est trop court pour 20 diapos.</b>On y trouve assez de contenu pour 14 diapos. On ne remplit pas avec des idées qui ne sont pas les tiennes : choisis 14 diapos, ou complète ton document et renvoie-le.</div></div>
+          <div class="actions"><button class="bouton petit" data-suivant="e-plan">Continuer avec 14 diapos</button><button class="bouton clair petit" data-suivant="e-envoi">Envoyer un document complété</button></div>
+        </div>
+      </div>
+      <aside class="fiche" aria-label="Ta commande"></aside>
+    </div>
+  </section>
+
+  <!-- ═════════ 5. PLAN ═════════ -->
+  <section class="ecran" id="e-plan" data-pas="4" aria-labelledby="t-plan">
+    <div class="grille">
+      <div>
+        <h1 class="titre-ecran anton" id="t-plan">Vérifie ton plan</h1>
+        <p class="chapo">Chaque diapo montre la page d'où elle vient. Renomme, supprime, déplace ou change une image : rien n'est fabriqué tant que tu n'as pas validé.</p>
+        <div class="plan-tete">
+          <span class="etiquette">20 diapos</span><span class="etiquette vert">Tous les chiffres retrouvés dans ton document</span><span class="etiquette rouge">1 partie introuvable</span>
+        </div>
+        <div class="plan-cols">
+          <div id="plan-liste"></div>
+          <div class="detail" id="detail"></div>
+        </div>
+        <div class="actions"><button class="bouton" data-suivant="e-apercu">Valider et voir l'aperçu</button><button class="retour" data-suivant="e-style">Changer de style</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════ 6. APERÇU ET PAIEMENT ═════════ -->
+  <section class="ecran" id="e-apercu" data-pas="5" aria-labelledby="t-apercu">
+    <div class="grille">
+      <h1 class="titre-ecran anton" id="t-apercu">Ton aperçu</h1>
+      <div class="pay-cols">
+        <div>
+          <p class="chapo" style="margin-bottom:14px">Voici tes vraies diapos, en petite taille et avec un filigrane. Le fichier complet, net et modifiable, arrive dès le paiement.</p>
+          <div class="regen"><span class="etiquette">2 nouvelles versions gratuites restantes</span><button class="bouton clair petit">Générer une autre version</button><button class="retour" data-suivant="e-plan" style="background:none;border:0">Modifier le plan</button></div>
+          <div class="galerie" id="galerie"></div>
+        </div>
+        <aside class="paiement" aria-labelledby="t-paie">
+          <h3 id="t-paie">Paiement</h3>
+          <div class="ligne-prix"><span>Document de 34 pages</span><span>5 000 FCFA</span></div>
+          <div class="ligne-prix remise"><span>Code parrain, 10 %</span><span>− 500 FCFA</span></div>
+          <div class="ligne-prix tot"><span>À payer</span><b>4 500 F</b></div>
+          <div class="moyens" aria-label="Moyens de paiement"><span>Wave</span><span>Orange Money</span><span>MTN MoMo</span><span>Carte bancaire</span></div>
+
+          <div data-etat="normal" class="vu"><button class="bouton" data-aller-etat="attente">Payer 4 500 FCFA</button>
+            <p class="petit-txt">Paiement sécurisé par GeniusPay. Tu n'es débité qu'une fois, même si tu actualises la page.</p></div>
+          <div data-etat="attente"><div class="alerte info etat-paie"><span class="ico">…</span><div><b>On attend la confirmation de GeniusPay.</b>Valide le paiement sur ton téléphone. Cette page se met à jour toute seule.</div></div>
+            <div class="actions" style="margin-top:14px"><button class="bouton clair petit" data-aller-etat="paye">J'ai payé, revérifier</button></div></div>
+          <div data-etat="paye"><div class="alerte ok etat-paie"><span class="ico">✓</span><div><b>Paiement confirmé.</b>Ta soutenance est prête à télécharger.</div></div>
+            <div class="actions" style="margin-top:14px"><button class="bouton" data-suivant="e-livraison">Télécharger</button></div></div>
+          <div data-etat="erreur"><div class="alerte erreur etat-paie" role="alert"><span class="ico">!</span><div><b>Le paiement n'est pas passé.</b>Aucun argent n'a été prélevé. Vérifie ton solde ou essaie un autre moyen.</div></div>
+            <div class="actions" style="margin-top:14px"><button class="bouton petit" data-aller-etat="normal">Réessayer</button></div></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════ 7. LIVRAISON ═════════ -->
+  <section class="ecran" id="e-livraison" data-pas="6" aria-labelledby="t-livraison">
+    <div class="grille">
+      <div class="bravo">
+        <h1 class="anton" id="t-livraison">Ta soutenance est prête.</h1>
+        <p>20 diapos modifiables, avec tes notes d'orateur sous chaque diapo. Morph se joue dans PowerPoint 2019, 2021 et 365 ; les versions plus anciennes affichent une transition simple.</p>
+        <div class="actions"><a class="bouton" href="#">Télécharger le PowerPoint</a><a class="bouton clair" href="#">Questions du jury en PDF</a></div>
+        <img src="medias/a_trois_quarts.png" alt="" aria-hidden="true">
+      </div>
+      <div class="livrables">
+        <div class="carte">
+          <h3>Ce que le jury peut te demander</h3>
+          <p class="gris">Tirées de ton document, avec une piste de réponse et la page où la retrouver.</p>
+          <div class="question"><b>Comment avez-vous fixé le seuil d'humidité qui déclenche l'arrosage ?</b><p>Piste : reprends la règle de la diapo 14 et dis d'où vient le seuil. Page 15.</p></div>
+          <div class="question"><b>Le gain d'un tiers d'eau tient-il sur une saison entière ?</b><p>Piste : l'essai a duré six semaines ; présente-le comme un premier résultat. Page 22.</p></div>
+          <div class="question"><b>Que se passe-t-il quand le réseau ne passe pas ?</b><p>Piste : c'est la première limite de ta partie 5. Page 27.</p></div>
+        </div>
+        <div>
+          <div class="carte">
+            <h3>Fais gagner un ami</h3>
+            <p>Il a 10 % de remise, tu reçois 500 FCFA de crédit sur ta prochaine commande.</p>
+            <div class="parrain-code"><b>AXI-BEN-2207</b><button class="bouton noir petit">Partager sur WhatsApp</button></div>
+          </div>
+          <div class="carte" style="margin-top:16px">
+            <h3>Une retouche à la main ?</h3>
+            <p>Une personne reprend ton fichier selon tes demandes. À partir de 3 000 FCFA, livré sous 48 heures.</p>
+            <div class="actions" style="margin-top:14px"><button class="bouton clair petit">Demander une retouche</button></div>
+          </div>
+          <p class="gris" style="margin-top:14px;font-size:14px;color:var(--gris)">Tes fichiers seront supprimés le 13 décembre. Télécharge-les avant.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════ 8. SUIVI ═════════ -->
+  <section class="ecran" id="e-suivi" data-pas="0" aria-labelledby="t-suivi">
+    <div class="grille">
+      <div class="suivi">
+        <h1 class="titre-ecran anton" id="t-suivi">Reprendre ma commande</h1>
+        <p class="chapo">Ton code de suivi et ton numéro WhatsApp suffisent, pendant 7 jours.</p>
+        <div class="champs">
+          <div class="champ"><label for="s-code">Code de suivi</label><input id="s-code" value="AXI-7K2P-Q9MD" autocapitalize="characters"></div>
+          <div class="champ"><label for="s-wa">Numéro WhatsApp</label><div class="tel-champ"><span>+225</span><input id="s-wa" value="07 00 00 00 00" inputmode="tel"></div></div>
+        </div>
+        <div class="actions"><button class="bouton" data-aller-etat="normal">Retrouver ma commande</button></div>
+        <div data-etat="normal">
+          <ol class="chrono">
+            <li class="fait"><b>Document reçu</b><span>34 pages, 5 000 FCFA</span></li>
+            <li class="fait"><b>Analyse terminée</b><span>20 diapos proposées</span></li>
+            <li class="ici"><b>Aperçu prêt, paiement en attente</b><span>Tu peux payer maintenant.</span></li>
+            <li><b>Téléchargement</b><span>Disponible jusqu'au 13 décembre</span></li>
+          </ol>
+          <button class="bouton noir" data-suivant="e-apercu">Reprendre où j'en étais</button>
+        </div>
+        <div data-etat="erreur"><div class="alerte erreur" role="alert" style="margin-top:20px"><span class="ico">!</span><div><b>Aucune commande ne correspond.</b>Vérifie le code (8 caractères après AXI) et le numéro. Une commande non payée disparaît au bout de 7 jours.</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="barre-fiche" id="barre-fiche" aria-hidden="true"></div>
+</div>
+</div>
+
+<!-- barre de la maquette : elle n'existe pas sur le vrai site -->
+<nav class="pilote" aria-label="Commandes de la maquette">
+  <span class="lib">Maquette</span>
+  <select id="p-ecran" aria-label="Écran">
+    <option value="e-envoi">1 Document</option><option value="e-infos">2 Informations</option><option value="e-style">3 Style</option>
+    <option value="e-analyse">4 Analyse</option><option value="e-plan">5 Plan</option><option value="e-apercu">6 Aperçu et paiement</option>
+    <option value="e-livraison">7 Livraison</option><option value="e-suivi">8 Suivi</option>
+  </select>
+  <span class="sep"></span>
+  <span class="lib">États</span><span id="p-etats" style="display:flex;gap:4px;flex-wrap:wrap"></span>
+  <span class="sep"></span>
+  <button id="p-tel" aria-pressed="false">Téléphone</button>
+</nav>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* ── données de l'exemple fictif ── */
+const PARTIES=[
+ {t:'Le terrain',d:[[6,'Chiffres clés',"L'eau part avant d'arriver à la plante.",3],[7,'Points clés','Trois acteurs, trois attentes.',5],[8,'Texte et image',"Une parcelle type de la zone d'étude.",7]]},
+ {t:'Le problème',d:[[10,'Question',"Comment donner à chaque plante l'eau qu'il lui faut, sans y passer ses journées ?",9],[11,'Cycle',"Les causes s'enchaînent en boucle.",10],[12,'Tableau',"L'existant : chaque solution laisse un manque.",12]]},
+ {t:'La solution',d:[[14,'Points clés','Le sol parle, la vanne répond.',15],[15,'Processus','La chaîne complète, maillon par maillon.',17],[16,'Avant / après','Avant, après : le geste change.',19]]},
+ {absente:'Méthodologie'},
+ {t:'Les preuves',d:[[18,'Graphique',"La consommation d'eau recule semaine après semaine.",22],[19,'Graphique','Où va désormais chaque litre ?',23],[20,'Galerie','Sur le terrain, trois étapes.',24]]},
+ {t:'Les limites',d:[[22,'Points clés','Trois difficultés observées.',27],[23,'Vidéo','Le prototype en fonctionnement.',28]]},
+ {t:'Demain',d:[[25,'Points clés','Une feuille de route en trois étapes.',30],[26,'Chiffres clés','Les objectifs de la phase suivante.',31]]},
+];
+const img=n=>`medias/p${String(n).padStart(2,'0')}.jpg`;
+
+/* ── fiche de commande ── */
+const fiche={doc:null,pages:null,type:null,modele:null,nb:null,code:null};
+function dessinerFiche(){
+  const v=(x)=>x??'—', cl=(x)=>x?'':' class="vide"';
+  const prix=fiche.pages?(fiche.remise?'4 500':'5 000'):'—';
+  const html=`<h3><span>Ta commande</span><span>${fiche.code?'en cours':'brouillon'}</span></h3>
+   <dl><dt>Document</dt><dd${cl(fiche.doc)}>${v(fiche.doc)}</dd>
+   <dt>Pages</dt><dd${cl(fiche.pages)}>${v(fiche.pages)}</dd>
+   <dt>Type</dt><dd${cl(fiche.type)}>${v(fiche.type)}</dd>
+   <dt>Template</dt><dd${cl(fiche.modele)}>${v(fiche.modele)}</dd>
+   <dt>Diapos</dt><dd${cl(fiche.nb)}>${v(fiche.nb)}</dd></dl>
+   <div class="total"><span>${fiche.remise?'Après remise parrain':'Prix'}</span><b>${prix}${fiche.pages?' F':''}</b></div>
+   ${fiche.code?`<div class="code">Code de suivi<b>${fiche.code}</b></div>`:''}
+   <p class="prive">Ton fichier reste privé et il est supprimé au bout de 7 jours.</p>`;
+  $$('.fiche').forEach(f=>f.innerHTML=html);
+  $('#barre-fiche').innerHTML=`<div class="info">${fiche.code?'Code '+fiche.code:'Ta commande'}<b>${fiche.doc?fiche.doc+', '+fiche.pages+' pages':'Aucun document'}</b></div><div class="prix">${prix}${fiche.pages?' F':''}</div>`;
+}
+
+/* ── navigation entre écrans ── */
+const ETATS={'e-envoi':['vide','charge','normal','erreur'],'e-analyse':['normal','attente','erreur'],'e-apercu':['normal','attente','paye','erreur'],'e-suivi':['vide','normal','erreur'],'e-infos':['normal','erreur'],'e-style':['normal'],'e-plan':['normal'],'e-livraison':['normal']};
+let ecran='e-envoi';
+function montrer(id,etat){
+  ecran=id;
+  $$('.ecran').forEach(e=>e.classList.toggle('actif',e.id===id));
+  const pas=+$('#'+id).dataset.pas;
+  $$('#etapes li').forEach(li=>{const n=+li.dataset.pas;li.className=n<pas?'fait':n===pas?'ici':'';li.toggleAttribute('aria-current',n===pas)});
+  $('#etapes').style.visibility=pas>=1&&pas<=5?'visible':'hidden';
+  $('#p-ecran').value=id;
+  if(id==='e-infos'||id==='e-style'||id==='e-analyse'){fiche.doc??='memoire_irrigation_exemple.pdf';fiche.pages??=34;}
+  if(id==='e-style'||id==='e-analyse'){fiche.type??='Mémoire';fiche.remise=true;fiche.modele??=$('#modeles [aria-pressed=true]').dataset.nom;}
+  if(id==='e-analyse'){fiche.modele??='Monolithe';fiche.nb??=$('#nb').value;fiche.code='AXI-7K2P-Q9MD';}
+  $('#barre-fiche').style.display=['e-envoi','e-infos','e-style','e-analyse'].includes(id)?'':'none';
+  dessinerFiche();
+  boutonsEtat(etat||(id==='e-envoi'?(fiche.doc?'normal':'vide'):id==='e-suivi'?'vide':'normal'));
+  (document.body.classList.contains('tel')?$('#app'):window).scrollTo({top:0});
+  if(id==='e-analyse')animerAnalyse();
+}
+function boutonsEtat(etat){
+  const liste=ETATS[ecran]||['normal'];
+  const box=$('#p-etats');
+  box.innerHTML=liste.map(e=>`<button data-e="${e}" aria-pressed="${e===etat}">${{vide:'vide',charge:'chargement',normal:'normal',erreur:'erreur',attente:'attente',paye:'payé'}[e]}</button>`).join('')+`<button data-e="hors-ligne" aria-pressed="${document.body.classList.contains('etat-hors-ligne')}">hors ligne</button>`;
+  $$('[data-etat]',$('#'+ecran)).forEach(x=>x.classList.toggle('vu',x.dataset.etat===etat));
+  if(ecran==='e-infos'){const f=etat==='erreur';$('#c-wa').classList.toggle('faux',f);$('#wa').value=f?'07 00 00':'07 00 00 00 00';$('#wa-msg').textContent=f?'Ce numéro est trop court : un numéro ivoirien a 10 chiffres.':"On ne t'écrit que pour ta commande.";}
+  if(ecran==='e-envoi'){$('#b-envoi').disabled=etat!=='normal';if(etat==='normal'){fiche.doc='memoire_irrigation_exemple.pdf';fiche.pages=34;}if(etat==='vide'||etat==='erreur'){fiche.doc=null;fiche.pages=null;}dessinerFiche();}
+}
+$('#p-etats').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.e==='hors-ligne'){document.body.classList.toggle('etat-hors-ligne');b.setAttribute('aria-pressed',document.body.classList.contains('etat-hors-ligne'));return;}
+  boutonsEtat(b.dataset.e);});
+document.addEventListener('click',e=>{
+  const s=e.target.closest('[data-suivant]'); if(s){e.preventDefault();montrer(s.dataset.suivant);return;}
+  const a=e.target.closest('[data-aller-etat]'); if(a){e.preventDefault();boutonsEtat(a.dataset.allerEtat);}
+  const u=e.target.closest('[data-unique] > button'); if(u){$$('button',u.parentElement).forEach(b=>b.setAttribute('aria-pressed',b===u));
+    if(u.dataset.nom){fiche.modele=u.dataset.nom;dessinerFiche();}}
+});
+$('#p-ecran').addEventListener('change',e=>montrer(e.target.value));
+$('#p-tel').addEventListener('click',e=>{const on=document.body.classList.toggle('tel');e.target.setAttribute('aria-pressed',on);});
+
+/* dépôt simulé */
+const depot=$('#depot');
+['dragenter','dragover'].forEach(t=>depot.addEventListener(t,e=>{e.preventDefault();depot.classList.add('survol')}));
+['dragleave','drop'].forEach(t=>depot.addEventListener(t,e=>{e.preventDefault();depot.classList.remove('survol')}));
+function simulerEnvoi(){boutonsEtat('charge');setTimeout(()=>boutonsEtat('normal'),1100);}
+depot.addEventListener('drop',simulerEnvoi);
+$('input[type=file]',depot).addEventListener('change',simulerEnvoi);
+$('input[type=file]',depot).addEventListener('click',e=>{e.preventDefault();simulerEnvoi();});
+
+$('#nb').addEventListener('input',e=>{$('#nb-sortie').value=e.target.value;});
+$('#copier').addEventListener('click',e=>{e.target.textContent='Code copié';});
+
+/* analyse animée */
+let minuteur;
+function animerAnalyse(){clearInterval(minuteur);let p=2;const noms=['Le terrain','Le problème','La solution','Les preuves','Les limites','Demain'];
+  const maj=()=>{$('#jauge').style.width=(p/6*100)+'%';$('#jauge-txt').textContent=`Partie ${p} sur 6 : ${noms[p-1]}`;};maj();
+  minuteur=setInterval(()=>{p=p>=6?2:p+1;maj();},1600);}
+
+/* plan */
+function lignePlan(d){return `<button class="diapo-ligne" data-n="${d[0]}" aria-current="${d[0]===6}">
+  <span class="poignee" aria-hidden="true">⋮⋮</span><img src="${img(d[0])}" alt="" loading="lazy">
+  <span><span class="t">${d[2]}</span><span class="m"><span class="etiquette">${d[1]}</span><span class="etiquette">p. ${d[3]}</span></span></span></button>`;}
+$('#plan-liste').innerHTML=
+ `<div class="partie"><h3>Ouverture<small>4 diapos fixes</small></h3>${[[3,'Couverture','Irriguer juste, récolter mieux','—'],[4,'Sommaire','Plan en 6 parties','—']].map(lignePlan).join('')}</div>`+
+ PARTIES.map((p,i)=>p.absente?`<div class="partie absente"><h3>${p.absente}<small>introuvable</small></h3>
+   <div class="vide-partie"><b>Un mémoire a d'habitude une partie « ${p.absente} », mais ton document n'en parle pas.</b> On ne l'invente pas. Ajoute-la dans ton document et renvoie-le, ou continue sans elle.
+   <div class="choix"><button type="button" aria-pressed="false">Continuer sans elle</button><button type="button" aria-pressed="false">Renvoyer mon document</button></div></div></div>`
+  :`<div class="partie"><h3>${p.t}<small>${p.d.length} diapos</small></h3>${p.d.map(lignePlan).join('')}</div>`).join('')+
+ `<div class="partie"><h3>Fin<small>3 diapos</small></h3>${[[27,'Conclusion','Chaque goutte utile est une récolte qui commence.',33],[28,'Bilan','Bilan et perspectives',33]].map(lignePlan).join('')}</div>`;
+const DETAILS={6:{texte:[["40 %","de l'eau perdue par évaporation et ruissellement (fictif)"],["2 h","d'arrosage manuel par jour (fictif)"],["0","mesure de l'humidité du sol"]],src:"« … près de 40 % de l'eau apportée n'atteint jamais les racines, perdue par évaporation et ruissellement … »",p:3,verifs:['40 % retrouvé page 3','2 h retrouvé page 3','0 retrouvé page 4']}};
+function detail(n){
+  const d=PARTIES.flatMap(p=>p.d||[]).find(x=>x[0]===n)||[n,'Diapo','',null];
+  const x=DETAILS[n];
+  $('#detail').innerHTML=`<div class="apercu-grand"><img src="${img(n)}" alt="Aperçu de la diapo ${n}"></div>
+   <div class="champs">
+    <div class="champ"><label for="d-titre">Titre de la diapo</label><input id="d-titre" value="${d[2].replace(/"/g,'&quot;')}"><div class="indic"><span>${d[1]}</span><span>${d[2].length} / 70</span></div></div>
+    ${x?x.texte.map((t,i)=>`<div class="champs deux"><div class="champ"><label for="v${i}">Valeur ${i+1}</label><input id="v${i}" value="${t[0]}"></div><div class="champ"><label for="l${i}">Libellé</label><input id="l${i}" value="${t[1]}"><div class="indic"><span></span><span>${t[1].length} / 60</span></div></div></div>`).join(''):''}
+    ${d[3]?`<div><label style="font-weight:600;font-size:15px">D'où ça vient</label><div class="source">Page ${d[3]} de ton document <em>${x?x.src:'« … extrait de la page source … »'}</em></div>${x?`<ul class="verifs">${x.verifs.map(v=>`<li>${v}</li>`).join('')}</ul>`:''}</div>`:''}
+    <div class="champ"><label for="d-notes">Tes notes d'orateur</label><textarea id="d-notes" rows="3">${n===6?"Commencer par le chiffre : 40 % de l'eau est perdue avant d'arriver à la plante. Expliquer pourquoi l'arrosage à la main n'est mesuré par personne.":"Notes tirées de la page source, modifiables."}</textarea></div>
+    ${n===8?`<div><label style="font-weight:600;font-size:15px">Image de ton document</label><div class="images-doc" data-unique><button type="button" aria-pressed="true"><img src="medias/p08.jpg" alt="Image 1"></button><button type="button" aria-pressed="false"><img src="medias/p20.jpg" alt="Image 2"></button></div></div>`:''}
+    <div class="actions" style="margin-top:4px"><button class="bouton clair petit">Supprimer cette diapo</button></div>
+   </div>`;
+}
+detail(6);
+$('#plan-liste').addEventListener('click',e=>{const l=e.target.closest('.diapo-ligne');if(!l)return;$$('.diapo-ligne').forEach(x=>x.setAttribute('aria-current',x===l));detail(+l.dataset.n);
+  if(document.body.classList.contains('tel')||$('#app').clientWidth<1060)$('#detail').scrollIntoView({behavior:'smooth',block:'start'});});
+
+/* aperçu filigrané */
+$('#galerie').innerHTML=[3,4,5,6,7,8,9,10,11,12,14,15].map(n=>`<div class="vignette"><img src="${img(n)}" alt="Diapo ${n}, aperçu filigrané" loading="lazy"><span>${n}</span></div>`).join('')+`<div class="vignette" style="display:grid;place-items:center;background:var(--fond)"><b style="font:400 22px/1 Anton,sans-serif;color:var(--gris)">+ 8 diapos</b></div>`;
+
+montrer('e-envoi','vide');
+</script>
+</body>
+</html>
