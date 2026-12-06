@@ -127,3 +127,23 @@ def test_consentement_date_enregistree(client, commande_prete, fabrique_test):
     with fabrique_test() as s:
         quand = s.scalar(select(Commande.consentement_ia_le).where(Commande.code == CODE))
     assert quand is not None and avant - timedelta(seconds=5) <= quand <= datetime.now(UTC) + timedelta(seconds=5)
+
+
+def taches_analyse(fabrique):
+    from serveur.modeles import EtatTache, Tache
+    with fabrique() as s:
+        c = s.scalar(select(Commande).where(Commande.code == CODE))
+        return c.statut, [t.etat for t in s.scalars(select(Tache).where(
+            Tache.commande_id == c.id, Tache.type == 'analyser'))], EtatTache
+
+
+def test_style_lance_l_analyse(client, commande_prete, fabrique_test):
+    assert client.put(URL, json=BON).status_code == 200
+    statut, etats, EtatTache = taches_analyse(fabrique_test)
+    assert statut == StatutCommande.en_analyse and etats == [EtatTache.attente]
+
+
+def test_second_put_refuse_sans_doublon(client, commande_prete, fabrique_test):
+    client.put(URL, json=BON)
+    assert client.put(URL, json=BON).status_code == 409
+    assert len(taches_analyse(fabrique_test)[1]) == 1
