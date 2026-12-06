@@ -1,6 +1,6 @@
 # axi_power : conception du système complet
 
-Date : 6 décembre 2026. Statut : **à valider par Bigflo**.
+Date : 6 décembre 2026. Statut : **validé par Bigflo le 6 décembre 2026, hébergement option B.**
 Références : le cahier des charges du 5 décembre 2026 (désormais « le CDC »), la compétence
 pptx-soutenance-morph, le générateur de l'étape 1 (`generateur/`), la maquette validée
 (`design/maquette/accueil.html`) et le logo (`design/logo/kit`).
