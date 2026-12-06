@@ -1,0 +1,129 @@
+{
+  "langue": "fr",
+  "palette": {"fond": "#FFFFFF", "principal": "#0A9D52", "fonce": "#06331D"},
+  "polices": {"titres": "Syne", "texte": "Manrope"},
+  "meta": {
+    "type": "Soutenance de licence",
+    "filiere": "Génie rural",
+    "titre": "Irriguer juste, récolter mieux",
+    "titre_court": "Irriguer juste",
+    "auteur": "[Nom de l'étudiant]",
+    "encadreur": "[Nom de l'encadreur]",
+    "ecole": "[Établissement]",
+    "mention": "Exemple entièrement fictif"
+  },
+  "parties": [
+    {
+      "titre": "Le terrain",
+      "accroche": "Des parcelles familiales et une eau comptée.",
+      "diapos": [
+        {"type": "chiffres_cles", "titre": "L'eau part avant d'arriver à la plante.",
+         "valeurs": [
+           {"valeur": "40 %", "libelle": "de l'eau perdue par évaporation et ruissellement (fictif)"},
+           {"valeur": "2 h", "libelle": "d'arrosage manuel par jour (fictif)"},
+           {"valeur": "0", "libelle": "mesure de l'humidité du sol"}],
+         "notes": "Chiffres fictifs de démonstration.", "source": "exemple, p. 3"},
+        {"type": "points_cles", "titre": "Trois acteurs, trois attentes.",
+         "puces": [
+           {"titre": "Productrice", "texte": "Perdre moins de temps à arroser."},
+           {"titre": "Coopérative", "texte": "Prévoir les volumes de récolte."},
+           {"titre": "Technicien", "texte": "Installer un matériel simple à réparer."}]},
+        {"type": "texte_image", "titre": "Une parcelle type de la zone d'étude.",
+         "texte": "Des planches maraîchères de petite taille, arrosées à la main depuis un point d'eau partagé.",
+         "image": "medias/illustration1.jpg", "legende": "Illustration calculée, pas une photo réelle."}
+      ]
+    },
+    {
+      "titre": "Le problème",
+      "accroche": "Quand arroser, et combien ?",
+      "diapos": [
+        {"type": "question", "texte": "Comment donner à chaque plante l'eau qu'il lui faut, sans y passer ses journées ?",
+         "sous_texte": "La question de recherche"},
+        {"type": "cycle", "titre": "Les causes s'enchaînent en boucle.",
+         "etapes": ["Pas de mesure du sol", "Arrosage au jugé", "Eau gaspillée", "Rendement faible"]},
+        {"type": "tableau", "titre": "L'existant : chaque solution laisse un manque.",
+         "lignes": [
+           ["", "Arrosoir", "Goutte à goutte", "Station pro"],
+           ["Coût", "Faible", "Moyen", "Élevé"],
+           ["Temps demandé", "Élevé", "Faible", "Faible"],
+           ["Mesure du sol", "Aucune", "Aucune", "Complète"],
+           ["Entretien local", "Facile", "Facile", "Difficile"]]}
+      ]
+    },
+    {
+      "titre": "La solution",
+      "accroche": "Un capteur, une règle, une vanne.",
+      "diapos": [
+        {"type": "points_cles", "titre": "Le sol parle, la vanne répond.",
+         "puces": [
+           {"titre": "Mesurer", "texte": "Un capteur lit l'humidité du sol."},
+           {"titre": "Décider", "texte": "Un seuil réglé pour chaque culture."},
+           {"titre": "Prévenir", "texte": "Un message à la productrice."},
+           {"titre": "Arroser", "texte": "La vanne s'ouvre, puis se ferme."}]},
+        {"type": "processus", "titre": "La chaîne complète, maillon par maillon.",
+         "etapes": [
+           {"titre": "Capteur", "texte": "Humidité du sol, toutes les heures."},
+           {"titre": "Boîtier", "texte": "Compare au seuil et enregistre."},
+           {"titre": "Réseau", "texte": "Envoie les données quand il passe."},
+           {"titre": "Vanne", "texte": "Arrose la durée nécessaire."},
+           {"titre": "Écran", "texte": "Résume la journée en une phrase."}]},
+        {"type": "avant_apres", "titre": "Avant, après : le geste change.",
+         "avant": {"titre": "Avant", "points": ["Arroser à heures fixes", "Estimer à l'œil", "Revenir vérifier"]},
+         "apres": {"titre": "Après", "points": ["Arroser quand le sol le demande", "Lire une mesure", "Recevoir un résumé"]}}
+      ]
+    },
+    {
+      "titre": "Les preuves",
+      "accroche": "Ce que l'essai fictif a mesuré.",
+      "diapos": [
+        {"type": "graphique", "forme": "ligne", "titre": "La consommation d'eau recule semaine après semaine.",
+         "categories": ["S1", "S2", "S3", "S4", "S5", "S6"], "valeurs": [100, 92, 81, 74, 69, 66],
+         "serie": "Indice de consommation (fictif)",
+         "chiffre": {"valeur": "−34 %", "libelle": "d'eau en six semaines (fictif, base 100)"}},
+        {"type": "graphique", "forme": "anneau", "titre": "Où va désormais chaque litre ?",
+         "categories": ["Absorbé", "Évaporé", "Ruisselé"], "valeurs": [78, 15, 7],
+         "chiffre": {"valeur": "78 %", "libelle": "de l'eau atteint la plante (fictif)"}},
+        {"type": "galerie", "titre": "Sur le terrain, trois étapes.",
+         "images": [
+           {"image": "medias/illustration2.jpg", "legende": "Pose du capteur"},
+           {"image": "medias/illustration3.jpg", "legende": "Premier arrosage"},
+           {"image": "medias/illustration4.jpg", "legende": "Lecture du résumé"}]}
+      ]
+    },
+    {
+      "titre": "Les limites",
+      "accroche": "Ce qui a résisté pendant l'essai.",
+      "diapos": [
+        {"type": "points_cles", "titre": "Trois difficultés observées.",
+         "puces": ["Les messages arrivent en retard hors couverture réseau.",
+                   "La batterie faiblit après plusieurs jours couverts.",
+                   "Le boîtier demande un nettoyage régulier à cause de la poussière."]},
+        {"type": "video", "titre": "Le prototype en fonctionnement.",
+         "video": "medias/demo.mp4",
+         "texte": "Vidéo de démonstration calculée pour l'exemple : elle remplace une vidéo du document de l'étudiant.",
+         "legende": "Vidéo d'illustration (fictive)"}
+      ]
+    },
+    {
+      "titre": "Demain",
+      "accroche": "Faire grandir sans compliquer.",
+      "diapos": [
+        {"type": "points_cles", "titre": "Une feuille de route en trois étapes.",
+         "puces": [
+           {"titre": "Fiabiliser", "texte": "Batterie et boîtier renforcés."},
+           {"titre": "Étendre", "texte": "Dix parcelles pilotes."},
+           {"titre": "Partager", "texte": "Un guide en images pour les coopératives."}]},
+        {"type": "chiffres_cles", "titre": "Les objectifs de la phase suivante.",
+         "valeurs": [
+           {"valeur": "10", "libelle": "parcelles pilotes (fictif)"},
+           {"valeur": "6 mois", "libelle": "de suivi (fictif)"}]}
+      ]
+    }
+  ],
+  "conclusion": {
+    "phrase": "Chaque goutte utile est une récolte qui commence.",
+    "bilan": ["Le besoin est réel : l'eau et le temps manquent.", "Le prototype mesure, décide et arrose seul.", "L'essai fictif montre un tiers d'eau en moins."],
+    "perspectives": ["Renforcer l'autonomie énergétique.", "Tester sur dix parcelles.", "Former les techniciens locaux."]
+  },
+  "merci": {}
+}

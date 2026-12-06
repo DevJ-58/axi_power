@@ -1,0 +1,22 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Environnement Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Sorties générées (présentations, rendus, objets 3D en cache)
+sortie/
+cache/
+
+# Documents d'étudiants et vidéos de tiers : jamais dans le dépôt
+documents_etudiants/
+*.docx
+*.pdf
+*.mp4
+*.mov
+*.pptx

@@ -1,0 +1,5 @@
+python-pptx>=1.0
+lxml>=5
+numpy>=1.26
+pillow>=10
+pytest>=8
