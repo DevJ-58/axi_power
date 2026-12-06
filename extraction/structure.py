@@ -20,7 +20,7 @@ PLANS_MODELES: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {
         ('discussion', 'Discussion', ('discussion', 'interpretation')),
         _CONCLUSION,
     ],
-    'stage': [
+    'rapport_stage': [
         _INTRO,
         ('structure', "Présentation de la structure d'accueil", ("presentation de l'entreprise", "structure d'accueil",
                                                                  "l'entreprise", "organisme d'accueil", 'company')),
