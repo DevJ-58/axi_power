@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>axi_power — maquette v4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="medias/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{
+  --blanc:#FFFFFF; --rouge:#C8121F; --noir:#141010; --rose:#F3E3E0;
+  --gris:rgba(20,16,16,.62); --r:9px;
+  --marge:clamp(20px,5vw,72px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--blanc);color:var(--noir);font:400 17px/1.55 Archivo,system-ui,sans-serif;overflow-x:hidden}
+img{display:block;max-width:100%}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--rouge);outline-offset:3px}
+.anton{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.005em;line-height:.9}
+.serif{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400}
+
+/* ── barre du haut ── */
+.haut{position:fixed;inset:0 0 auto 0;z-index:50;display:flex;justify-content:space-between;align-items:center;padding:18px var(--marge);mix-blend-mode:difference;color:#fff;pointer-events:none}
+.haut>*{pointer-events:auto}
+.marque{display:block;text-decoration:none}.logo{height:34px;width:auto;display:block}
+.burger{width:58px;height:58px;border-radius:50%;border:0;background:#fff;cursor:pointer;position:relative}
+.burger span{position:absolute;left:18px;top:28px;width:22px;height:2px;background:#000;transition:transform .4s}
+
+.burger .l1{transform:translateY(-4px)}.burger .l2{transform:translateY(4px)}
+body.menu-ouvert .burger .l1{transform:rotate(45deg)}body.menu-ouvert .burger .l2{transform:rotate(-45deg)}
+
+/* ── menu plein écran ── */
+.menu{position:fixed;inset:0;z-index:40;background:var(--rouge);color:var(--blanc);clip-path:circle(0 at calc(100% - var(--marge) - 29px) 47px);transition:clip-path .9s cubic-bezier(.7,0,.2,1);display:grid;grid-template-columns:1.4fr 1fr;align-items:end;padding:120px var(--marge) 48px}
+body.menu-ouvert .menu{clip-path:circle(150% at calc(100% - var(--marge) - 29px) 47px)}
+.menu nav a{display:block;font:400 clamp(54px,9vw,132px)/.95 Anton,sans-serif;text-decoration:none;transform:translateY(110%);transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.menu nav li{list-style:none;overflow:hidden}
+body.menu-ouvert .menu nav a{transform:none}
+.menu nav li:nth-child(2) a{transition-delay:.06s}.menu nav li:nth-child(3) a{transition-delay:.12s}.menu nav li:nth-child(4) a{transition-delay:.18s}.menu nav li:nth-child(5) a{transition-delay:.24s}
+.menu nav a:hover{color:var(--rose);font-style:normal}
+.menu aside{font-size:18px;max-width:340px;justify-self:end}
+.menu aside p+p{margin-top:12px}
+
+/* ── héros ── */
+.heros{min-height:100svh;padding:120px var(--marge) 64px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:24px;position:relative;overflow:hidden}
+.heros h1{font-size:clamp(54px,11.5vw,188px);text-transform:uppercase;position:relative;z-index:2}
+.heros h1 .ligne{display:block;width:max-content;overflow:hidden;padding:.1em 0 .04em;margin-top:-.1em}
+.heros h1 .ligne>span{display:inline-block}
+.heros h1 .rouge{color:var(--rouge)}
+.heros .sous{font-size:clamp(26px,2.6vw,38px);margin:22px 0 34px;max-width:560px;line-height:1.1}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:18px 26px}
+.bouton{display:inline-flex;align-items:center;gap:12px;font:700 18px/1 Archivo,sans-serif;background:var(--rouge);color:var(--blanc);text-decoration:none;padding:22px 30px;border-radius:999px;border:0;cursor:pointer;will-change:transform}
+.bouton.noir{background:var(--noir)}
+.bouton .pt{width:10px;height:10px;border-radius:50%;background:currentColor}
+.note{font-size:15px;color:var(--gris);max-width:260px}
+.scene-heros{position:relative;height:min(78vh,640px)}
+.page{position:absolute;background:var(--blanc);border-radius:var(--r);box-shadow:0 1px 0 rgba(20,16,16,.06),0 30px 60px -20px rgba(120,20,30,.28);aspect-ratio:1/1.414;padding:7% 8%}
+.page .l{height:8px;border-radius:4px;background:#E9E3E2;margin:0 0 10px}
+.page .t{height:18px;width:70%;background:var(--noir);border-radius:4px;margin-bottom:18px}
+.page .tab{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:16px 0}
+.page .tab i{height:14px;background:var(--rose);border-radius:3px}
+.p1{width:62%;left:10%;top:14%;transform:rotate(-7deg)}
+.p2{width:62%;left:16%;top:3%;transform:rotate(3deg);background:#FBF6F5}
+.diapo{position:absolute;border-radius:var(--r);overflow:hidden;box-shadow:0 30px 60px -18px rgba(20,16,16,.35);background:#fff}
+.diapo img{width:100%;height:auto}
+.dh1{width:92%;right:-34%;top:44%;transform:rotate(-4deg)}
+.pastille{position:absolute;left:2%;bottom:6%;background:var(--noir);color:var(--blanc);border-radius:var(--r);padding:14px 18px;font-size:14px;line-height:1.3;max-width:230px}
+.pastille b{display:block;font:400 30px/1 Anton,sans-serif;color:var(--rose);margin-bottom:4px}
+.defile{position:absolute;left:var(--marge);bottom:22px;font-size:14px;color:var(--gris)}
+
+/* ── signature : le document se déplie ── */
+.signature{position:relative;height:420vh;background:var(--noir);color:var(--blanc)}
+.sig-cadre{position:sticky;top:0;height:100svh;overflow:hidden;display:grid;grid-template-columns:minmax(260px,.8fr) 2fr;align-items:center;padding:0 var(--marge);gap:32px}
+.sig-texte h2{font-size:clamp(48px,6vw,96px);text-transform:uppercase}
+.sig-texte h2 .serif{display:block;text-transform:none;font-size:.55em;color:var(--rose);margin-top:10px;line-height:1}
+.etats{margin-top:28px;position:relative;height:120px}
+.etat{position:absolute;inset:0;opacity:0;font-size:19px;max-width:380px}
+.etat b{display:block;font:400 22px/1 Anton,sans-serif;color:var(--rouge);margin-bottom:8px;letter-spacing:.02em}
+.etat:first-child{opacity:1}
+.sig-scene{position:relative;height:82vh}
+.sig-page{width:min(40vh,360px);left:50%;top:50%;transform:translate(-50%,-50%);position:absolute;padding:28px 30px;z-index:2}
+.sig-page .bloc{position:relative;border-radius:5px;transition:none}
+.sig-page .bloc .src{position:absolute;right:-8px;top:50%;transform:translate(100%,-50%);background:var(--rouge);color:#fff;font:700 11px/1 Archivo;padding:5px 7px;border-radius:5px;white-space:nowrap;opacity:0}
+.scan{position:absolute;left:0;right:0;height:3px;background:var(--rouge);box-shadow:0 0 24px 6px rgba(200,18,31,.6);top:0;opacity:0}
+.sig-diapo{position:absolute;width:30%;left:35%;top:38%;opacity:0;border-radius:var(--r);overflow:hidden;box-shadow:0 30px 60px -20px rgba(0,0,0,.7);z-index:3}
+.compteur{position:absolute;right:0;bottom:2vh;text-align:right;opacity:0}
+.compteur b{display:block;font:400 clamp(80px,10vw,150px)/.85 Anton,sans-serif;color:var(--rouge)}
+
+/* ── vague ── */
+.vague{display:block;width:100%;height:120px;margin-top:-1px}
+
+/* ── étapes en cartes empilées ── */
+.etapes{background:var(--rose);padding:40px var(--marge) 120px}
+.etapes>h2{font-size:clamp(52px,8vw,130px);text-transform:uppercase;max-width:1000px;margin-bottom:40px}
+.etapes>h2 .serif{text-transform:none;color:var(--rouge);font-size:.6em;display:block}
+.carte{position:sticky;top:90px;min-height:68vh;background:var(--blanc);border-radius:var(--r);padding:clamp(24px,4vw,56px);display:grid;grid-template-columns:auto 1fr minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;margin-bottom:40px;box-shadow:0 -10px 40px -20px rgba(120,20,30,.35);transform-origin:50% 0}
+.carte:nth-child(3){top:110px}.carte:nth-child(4){top:130px}.carte:nth-child(5){top:150px}
+.carte .num{font:400 clamp(120px,16vw,240px)/.8 Anton,sans-serif;color:var(--rouge)}
+.carte h3{font:400 clamp(36px,4vw,60px)/.95 Anton,sans-serif;text-transform:uppercase;margin-bottom:16px}
+.carte p{max-width:420px}
+.carte .vis{border-radius:var(--r);overflow:hidden;align-self:stretch;background:var(--rose);display:grid;place-items:center;padding:20px;position:relative}
+.carte.sombre{background:var(--noir);color:var(--blanc)}
+.plan-mini{width:100%;max-width:360px;display:grid;gap:8px}
+.plan-mini div{background:var(--blanc);border-radius:7px;padding:12px 14px;font-size:15px;display:flex;justify-content:space-between;gap:10px;box-shadow:0 6px 16px -10px rgba(20,16,16,.4)}
+.plan-mini div span{color:var(--gris);font-size:13px}
+.plan-mini .manque{background:transparent;border:1.5px dashed var(--rouge);color:var(--rouge);box-shadow:none}
+.filigrane{position:absolute;inset:0;display:grid;place-items:center;font:400 54px/1 Anton,sans-serif;color:rgba(255,255,255,.55);transform:rotate(-18deg);letter-spacing:.06em;pointer-events:none}
+.paie{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.paie span{background:var(--blanc);color:var(--noir);border-radius:999px;padding:10px 16px;font-weight:700;font-size:15px}
+
+/* ── templates : galerie horizontale épinglée ── */
+.templates{position:relative;background:var(--blanc);overflow:hidden}
+.tpl-piste{display:flex;gap:4vw;padding:0 var(--marge);height:100svh;align-items:center;width:max-content}
+.tpl-intro{width:min(520px,80vw);flex:none}
+.tpl-intro h2{font-size:clamp(56px,8vw,128px);text-transform:uppercase}
+.tpl-intro p{margin-top:18px;max-width:400px}
+.tpl{flex:none;width:min(70vw,880px);position:relative}
+.tpl .cadre{border-radius:var(--r);overflow:hidden;box-shadow:0 40px 80px -30px rgba(20,16,16,.4)}
+.tpl .mini{display:flex;gap:10px;position:absolute;right:-30px;top:-56px;width:55%}
+.tpl .mini img{border-radius:6px;box-shadow:0 20px 40px -14px rgba(20,16,16,.5);width:50%}
+.tpl h3{font:400 clamp(40px,5vw,76px)/.9 Anton,sans-serif;text-transform:uppercase;margin-top:56px;display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+.tpl h3 small{font:400 22px/1 "Instrument Serif",serif;font-style:italic;text-transform:none;color:var(--gris)}
+.nuancier{display:flex;gap:6px;margin-top:12px}
+.nuancier i{width:28px;height:28px;border-radius:50%;border:1px solid rgba(20,16,16,.15)}
+.bientot{aspect-ratio:16/9;display:grid;place-items:center;text-align:center;padding:24px;font-size:18px;color:var(--gris)}
+
+/* ── manifeste mot par mot ── */
+.manifeste{background:var(--noir);color:var(--blanc);padding:22vh var(--marge)}
+.manifeste p{font:400 clamp(34px,4.6vw,72px)/1.08 Archivo,sans-serif;font-weight:500;max-width:1180px;letter-spacing:-.01em}
+.manifeste .mot{opacity:.14;transition:none}
+.manifeste .mot.rouge{color:var(--rouge)}
+.manifeste .signe{margin-top:40px;font:italic 400 clamp(30px,3vw,44px)/1.1 "Instrument Serif",serif;color:var(--rose)}
+
+/* ── tarifs ── */
+.tarifs{padding:120px var(--marge);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:6vw;align-items:start}
+.tarifs h2{font-size:clamp(56px,8vw,128px);text-transform:uppercase;position:sticky;top:110px}
+.tarifs h2 .serif{display:block;text-transform:none;font-size:.4em;color:var(--rouge);margin-top:12px}
+.ligne-prix{display:grid;grid-template-columns:1fr auto;align-items:baseline;padding:26px 0;border-bottom:2px solid var(--noir)}
+.ligne-prix:first-child{border-top:2px solid var(--noir)}
+.ligne-prix span{font-size:20px}
+.ligne-prix b{font:400 clamp(48px,6vw,92px)/.9 Anton,sans-serif}
+.ligne-prix b small{font-size:.32em;margin-left:6px}
+.ligne-prix:hover b{color:var(--rouge)}
+.plus{margin-top:28px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.plus div{background:var(--rose);border-radius:var(--r);padding:20px 22px;font-size:16px}
+.plus b{display:block;font:400 34px/1 Anton,sans-serif;color:var(--rouge);margin-bottom:6px}
+
+/* ── FAQ ── */
+.faq{padding:40px var(--marge) 140px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:6vw}
+.faq h2{font-size:clamp(56px,8vw,128px);text-transform:uppercase}
+details{border-bottom:1.5px solid rgba(20,16,16,.2)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;padding:24px 0;font:500 22px/1.25 Archivo}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:400 34px/1 Anton;color:var(--rouge);transition:transform .3s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding:0 0 24px;max-width:560px;color:var(--gris)}
+
+/* ── pied ── */
+.pied{background:var(--rouge);color:var(--blanc);padding:90px var(--marge) 0;overflow:hidden}
+.pied .appel{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:30px}
+.pied .appel p{font-size:clamp(30px,3.4vw,50px);line-height:1.05;max-width:620px}
+.pied .geant{font:400 26vw/.78 Anton,sans-serif;white-space:nowrap;margin:60px 0 -3vw -1vw;letter-spacing:-.01em}
+.pied .liens{display:flex;gap:26px;flex-wrap:wrap;font-size:15px;padding:18px 0 26px;border-top:1px solid rgba(255,255,255,.35)}
+
+/* ── mobile ── */
+@media (max-width:860px){
+  .heros{grid-template-columns:1fr;padding-top:110px}
+  .scene-heros{height:420px;order:2}
+  .dh1{right:-18%}
+  .sig-cadre{grid-template-columns:1fr;align-content:center;gap:0}
+  .sig-texte{position:relative;z-index:5}
+  .etats{height:96px}
+  .sig-scene{height:58vh}
+  .carte{grid-template-columns:1fr;min-height:auto;top:80px}
+  .carte .num{font-size:90px}
+  .tarifs,.faq{grid-template-columns:1fr}
+  .tarifs h2{position:static}
+  .plus{grid-template-columns:1fr}
+  .menu{grid-template-columns:1fr;align-content:end;gap:30px}
+  .menu aside{justify-self:start}
+  .tpl{width:82vw}
+  .tpl .mini{right:0;top:-40px}
+}
+@media (prefers-reduced-motion:reduce){
+  .signature{height:auto}.sig-cadre{position:relative;height:auto;padding:100px var(--marge)}
+  .manifeste .mot{opacity:1}
+  .menu,.menu nav a{transition:none}
+}
+
+.heros h1{font-size:clamp(54px,min(11.5vw,17vh),188px)}
+/* ───────── v3 : fonds ───────── */
+.heros{isolation:isolate}
+.fond-heros{position:absolute;inset:0;z-index:-1;overflow:hidden}
+.fond-heros .soie-claire{max-width:none;position:absolute;left:-10%;top:-10%;width:120%;height:120%;object-fit:cover;opacity:.55;animation:derive 26s ease-in-out infinite alternate}
+.fond-heros .halo{position:absolute;right:-10vw;top:-20vh;width:70vw;height:70vw;border-radius:50%;background:radial-gradient(closest-side,rgba(243,227,224,.95),rgba(243,227,224,0))}
+@keyframes derive{to{transform:translate3d(-6%,3%,0) scale(1.06)}}
+.flotte{position:absolute;pointer-events:none;will-change:transform;user-select:none}
+.heros .a3d{width:clamp(150px,15vw,250px);right:3vw;top:11vh;z-index:3;filter:drop-shadow(0 30px 40px rgba(120,10,20,.25))}
+.heros .s1{width:58px;left:58%;top:7vh}
+.heros .s2{width:38px;left:6vw;bottom:16vh}
+.heros .s3{width:120px;right:30vw;bottom:-30px;filter:blur(1.5px)}
+.fond-soie{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none}
+.fond-soie img{max-width:none;position:absolute;left:-8%;top:-8%;width:116%;height:116%;object-fit:cover;opacity:.75;animation:derive 30s ease-in-out infinite alternate}
+.fond-soie::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 70% 50%,rgba(12,3,5,0) 0,rgba(12,3,5,.55) 70%,rgba(12,3,5,.9) 100%)}
+.signature{background:#0C0305}
+.sig-cadre>*:not(.fond-soie){position:relative;z-index:1}
+.manifeste{position:relative;overflow:hidden;background:#0C0305}
+.manifeste>*:not(.fond-soie){position:relative;z-index:1}
+.manifeste .fond-soie img{opacity:.45}
+.etapes{position:relative;overflow:hidden}
+.anneau-fond{position:absolute;right:-18vw;top:4vh;width:min(70vw,900px);opacity:.16;pointer-events:none}
+.etapes>*:not(.anneau-fond){position:relative}
+.tarifs{position:relative;overflow:hidden}
+.tarifs .t1{width:150px;left:2vw;bottom:8vh;opacity:.95}
+.tarifs .t2{width:260px;left:24vw;top:30vh;opacity:.9}
+.tarifs>div,.tarifs>h2{position:relative;z-index:1}
+
+/* ───────── v3 : portails ───────── */
+.portail{position:relative;height:260vh}
+.p-cadre{position:sticky;top:0;height:100svh;overflow:hidden;display:grid;place-items:center}
+.p-texte{position:absolute;z-index:3;text-align:center;font-size:clamp(44px,7.4vw,120px);text-transform:uppercase;line-height:.92;pointer-events:none}
+/* 1 : l'anneau */
+.p-anneau{background:var(--blanc)}
+.p-anneau .p-texte{top:9vh;color:var(--noir)}
+.p-anneau .p-texte br{display:none}
+.monde{position:absolute;inset:0;z-index:1;background:#0C0305;clip-path:circle(var(--r,0px) at var(--cx,50%) var(--cy,50%))}
+.monde img{width:100%;height:100%;object-fit:cover;opacity:.8}
+.monde .lueur{position:absolute;inset:0;background:radial-gradient(40% 40% at var(--cx,50%) var(--cy,50%),rgba(200,18,31,.55),rgba(200,18,31,0))}
+.p-anneau .point{position:absolute;z-index:2;left:0;top:0;will-change:transform}
+.porte{position:absolute;z-index:2;width:min(78vmin,760px);left:50%;top:56%;transform:translate(-50%,-50%);will-change:transform;filter:drop-shadow(0 40px 60px rgba(120,10,20,.3))}
+/* 2 : la diapo */
+.p-diapo{background:#0C0305;color:var(--blanc);perspective:1400px}
+.p-diapo .p-texte{top:7vh;font-size:clamp(40px,5.6vw,96px)}
+.ecran{position:absolute;z-index:2;left:50%;top:66%;width:min(40vw,640px);aspect-ratio:16/9;border-radius:var(--r);overflow:hidden;transform:translate(-50%,-50%) rotateX(22deg) rotateY(-18deg) rotateZ(4deg);transform-style:preserve-3d;box-shadow:0 60px 120px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.12);will-change:transform}
+.ecran img{width:100%;height:100%;object-fit:cover}
+.voile-rose{position:absolute;inset:0;background:var(--rose);opacity:0}
+/* 3 : le point */
+.p-point{background:var(--blanc);height:220vh}
+.p-point .p-texte{color:var(--noir);top:12vh}
+.p-point .bille,.p-point .disque{position:absolute;left:50%;top:60%;width:120px;height:120px;margin:-60px 0 0 -60px;will-change:transform}
+.p-point .disque{border-radius:50%;background:var(--rouge);opacity:0}
+.p-point .bille{z-index:2}
+@media (max-width:860px){
+  .heros .a3d{width:120px;right:4vw;top:auto;bottom:250px}
+  .heros .s1{display:none}
+  .p-anneau .p-texte{top:15vh}
+  .p-diapo .p-texte{top:15vh;font-size:40px}
+  .heros .s3{display:none}
+  .p-anneau .p-texte br{display:inline}
+  .porte{width:92vmin}
+  .ecran{width:82vw}
+  .anneau-fond{width:120vw;right:-50vw}
+  .tarifs .t2{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .portail{display:none}
+  .fond-soie img,.fond-heros .soie-claire{animation:none}
+}
+
+/* ───────── v4 : accueil ───────── */
+.accueil{position:relative;height:330vh;background:var(--blanc)}
+.h-cadre{position:sticky;top:0;height:100svh;overflow:hidden;isolation:isolate}
+.h-titre{position:absolute;z-index:5;left:0;right:0;top:max(84px,11vh);text-align:center;text-transform:uppercase;font-size:clamp(46px,min(8.6vw,12.5vh),150px);line-height:.9;pointer-events:none}
+.h-titre .ligne{display:block;overflow:hidden;padding:.08em 0 .02em}
+.h-titre .ligne>span{display:inline-block}
+.h-titre .rouge{color:var(--rouge)}
+.accueil .monde{z-index:1}
+.accueil .porte{z-index:3;width:min(50vmin,520px);top:60%;filter:drop-shadow(0 40px 50px rgba(120,10,20,.28))}
+.accueil .point{position:absolute;z-index:3;left:0;top:0;will-change:transform}
+.orbite{position:absolute;inset:0;z-index:2;pointer-events:none}
+.carte-o{position:absolute;left:0;top:0;width:clamp(104px,11.5vw,190px);aspect-ratio:16/9;border-radius:7px;overflow:hidden;box-shadow:0 18px 40px -14px rgba(60,10,15,.45);will-change:transform;background:#fff}
+.carte-o img{width:100%;height:100%;object-fit:cover}
+.h-bas{position:absolute;z-index:5;left:var(--marge);right:var(--marge);bottom:max(26px,5vh);display:flex;justify-content:space-between;align-items:flex-end;gap:30px}
+.h-bas .sous{font-size:clamp(22px,2vw,30px);line-height:1.12;max-width:340px}
+.h-cta{display:flex;flex-direction:column;align-items:flex-end;gap:12px;text-align:right}
+.h-cta .note{max-width:300px}
+.h-plonge{position:absolute;z-index:5;left:50%;bottom:16px;transform:translateX(-50%);font-size:13px;color:var(--gris);display:flex;flex-direction:column;align-items:center;gap:6px}
+.h-plonge i{width:1px;height:34px;background:linear-gradient(var(--noir),transparent);animation:goutte 1.8s ease-in-out infinite;transform-origin:top}
+@keyframes goutte{0%{transform:scaleY(0)}50%{transform:scaleY(1)}100%{transform:scaleY(1);opacity:0}}
+
+/* ───────── v4 : menu en deux volets ───────── */
+.menu{clip-path:none!important;padding:0;display:grid;grid-template-columns:1.2fr 1fr;align-items:stretch;background:transparent;visibility:hidden;pointer-events:none;transition:visibility 0s 1s}
+body.menu-ouvert .menu{visibility:visible;pointer-events:auto;transition:none}
+.m-volet{position:relative;overflow:hidden;transform:translateY(-101%);transition:transform .9s cubic-bezier(.7,0,.2,1)}
+.m-droite{transition-delay:.07s}
+body.menu-ouvert .m-volet{transform:none}
+body.menu-ouvert .m-gauche{transition-delay:.07s}body.menu-ouvert .m-droite{transition-delay:0s}
+.m-gauche{background:var(--noir);color:var(--blanc);display:flex;flex-direction:column;justify-content:space-between;gap:28px;padding:max(104px,15vh) var(--marge) 34px}
+.m-gauche nav a{display:inline-block;white-space:nowrap;font:400 clamp(38px,min(4.8vw,8.6vh),92px)/1.02 Anton,sans-serif;text-transform:uppercase;text-decoration:none;padding:.04em 0;transition:transform .7s cubic-bezier(.2,.8,.2,1),color .3s,opacity .3s}
+.m-gauche nav:hover a{opacity:.3}
+.m-gauche nav a:focus-visible,body.menu-ouvert .m-gauche nav a:hover{opacity:1;color:var(--rouge);transform:translateX(18px)}
+body.menu-ouvert .menu nav li:nth-child(1) a{transition-delay:.25s}
+body.menu-ouvert .menu nav li:nth-child(2) a{transition-delay:.3s}
+body.menu-ouvert .menu nav li:nth-child(3) a{transition-delay:.35s}
+body.menu-ouvert .menu nav li:nth-child(4) a{transition-delay:.4s}
+body.menu-ouvert .menu nav li:nth-child(5) a{transition-delay:.45s}
+body.menu-ouvert .m-gauche nav a:hover{transition-delay:0s}
+.m-pied{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;border-top:1px solid rgba(255,255,255,.18);padding-top:24px}
+.m-pied .bouton{white-space:nowrap;flex:none}
+.m-pied p{font-size:19px;line-height:1.15;max-width:360px;color:var(--rose)}
+.m-droite{background:#0C0305;display:grid;place-items:center}
+.m-soie{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;max-width:none;opacity:.85}
+.m-apercu{position:relative;z-index:1;width:76%;aspect-ratio:16/9;border-radius:var(--r);overflow:hidden;box-shadow:0 50px 90px -30px rgba(0,0,0,.8);transform:rotate(-4deg)}
+.m-apercu img{width:100%;height:100%;object-fit:cover}
+.m-objet{position:absolute;z-index:2;width:30%;right:6%;bottom:8%;max-width:none;filter:drop-shadow(0 30px 40px rgba(0,0,0,.5))}
+@media (max-width:860px){
+  .menu{grid-template-columns:1fr;grid-template-rows:1fr;align-content:stretch;gap:0}
+  .m-droite{display:none}
+  .m-gauche{padding:110px 24px 28px}
+  .m-gauche nav a{font-size:clamp(34px,10vw,48px);white-space:normal}
+  .m-pied{flex-direction:column;align-items:flex-start}
+  .accueil .porte{width:74vw;top:50%}
+  .h-titre{font-size:clamp(34px,10vw,56px);top:96px}
+  .carte-o{width:92px}
+  .h-bas{flex-direction:column;align-items:flex-start;gap:16px;bottom:44px}
+  .h-bas .sous{font-size:20px}
+  .h-cta{align-items:flex-start;text-align:left}
+  .h-cta .note{font-size:13px}
+  .h-plonge{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .accueil{height:auto}.h-cadre{position:relative;height:100svh}
+  .orbite,.accueil .point,.h-plonge{display:none}
+  .m-volet,.m-gauche nav a{transition:none}
+}
+
+.maquette{position:fixed;left:12px;bottom:12px;z-index:60;background:var(--noir);color:#fff;font:500 12px/1.3 Archivo;padding:8px 12px;border-radius:7px;opacity:.85}
+</style>
+</head>
+<body>
+
+<header class="haut">
+  <a class="marque" href="#" aria-label="axi_power, accueil"><svg class="logo" role="img" aria-label="axi_power" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 984 256"><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(0.00,0.00) scale(1.0)" d="M45.00,150.00 A75,75 0 1 0 195.00,150.00 A75,75 0 1 0 45.00,150.00 Z M82.00,150.00 A38,38 0 1 1 158.00,150.00 A38,38 0 1 1 82.00,150.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(0.00,0.00) scale(1.0)" d="M180.00,76.00 H180.00 A17.0,17.0 0 0 1 197.00,93.00 V207.00 A17.0,17.0 0 0 1 180.00,224.00 H180.00 A17.0,17.0 0 0 1 163.00,207.00 V93.00 A17.0,17.0 0 0 1 180.00,76.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(0.00,0.00) scale(1.0)" d="M106.00,147.00 A14,14 0 1 0 134.00,147.00 A14,14 0 1 0 106.00,147.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(268.00,113.00) scale(0.74)" d="M0.00,50.00 A50,50 0 1 0 100.00,50.00 A50,50 0 1 0 0.00,50.00 Z M24.00,50.00 A26,26 0 1 1 76.00,50.00 A26,26 0 1 1 24.00,50.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(268.00,113.00) scale(0.74)" d="M88.00,0.00 H88.00 A12.0,12.0 0 0 1 100.00,12.00 V88.00 A12.0,12.0 0 0 1 88.00,100.00 H88.00 A12.0,12.0 0 0 1 76.00,88.00 V12.00 A12.0,12.0 0 0 1 88.00,0.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(350.88,113.00) scale(0.74)" d="M0.00,0.00 L27.00,0.00 L92.00,100.00 L65.00,100.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(350.88,113.00) scale(0.74)" d="M92.00,0.00 L65.00,0.00 L0.00,100.00 L27.00,100.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(429.32,113.00) scale(0.74)" d="M12.00,0.00 H12.00 A12.0,12.0 0 0 1 24.00,12.00 V88.00 A12.0,12.0 0 0 1 12.00,100.00 H12.00 A12.0,12.0 0 0 1 0.00,88.00 V12.00 A12.0,12.0 0 0 1 12.00,0.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(429.32,113.00) scale(0.74)" d="M-1.00,-32.00 A13,13 0 1 0 25.00,-32.00 A13,13 0 1 0 -1.00,-32.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(454.48,113.00) scale(0.74)" d="M4.00,88.00 H68.00 A4,4 0 0 1 72.00,92.00 V106.00 A4,4 0 0 1 68.00,110.00 H4.00 A4,4 0 0 1 0.00,106.00 V92.00 A4,4 0 0 1 4.00,88.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(515.16,113.00) scale(0.74)" d="M12.00,0.00 H12.00 A12.0,12.0 0 0 1 24.00,12.00 V138.00 A12.0,12.0 0 0 1 12.00,150.00 H12.00 A12.0,12.0 0 0 1 0.00,138.00 V12.00 A12.0,12.0 0 0 1 12.00,0.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(515.16,113.00) scale(0.74)" d="M12.00,50.00 A50,50 0 1 0 112.00,50.00 A50,50 0 1 0 12.00,50.00 Z M36.00,50.00 A26,26 0 1 1 88.00,50.00 A26,26 0 1 1 36.00,50.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(608.40,113.00) scale(0.74)" d="M0.00,50.00 A50,50 0 1 0 100.00,50.00 A50,50 0 1 0 0.00,50.00 Z M24.00,50.00 A26,26 0 1 1 76.00,50.00 A26,26 0 1 1 24.00,50.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(689.80,113.00) scale(0.74)" d="M0.00,0.00 L24.00,0.00 L47.00,100.00 L23.00,100.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(689.80,113.00) scale(0.74)" d="M23.00,100.00 L47.00,100.00 L82.00,0.00 L58.00,0.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(689.80,113.00) scale(0.74)" d="M58.00,0.00 L82.00,0.00 L117.00,100.00 L93.00,100.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(689.80,113.00) scale(0.74)" d="M93.00,100.00 L117.00,100.00 L152.00,0.00 L128.00,0.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(809.68,113.00) scale(0.74)" d="M87.16,83.46 A50,50 0 1 1 99.24,58.68 L75.61,54.51 A26,26 0 1 0 69.32,67.40 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(809.68,113.00) scale(0.74)" d="M5.00,39.00 H95.00 A3,3 0 0 1 98.00,42.00 V54.00 A3,3 0 0 1 95.00,57.00 H5.00 A3,3 0 0 1 2.00,54.00 V42.00 A3,3 0 0 1 5.00,39.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(894.04,113.00) scale(0.74)" d="M12.00,0.00 H12.00 A12.0,12.0 0 0 1 24.00,12.00 V88.00 A12.0,12.0 0 0 1 12.00,100.00 H12.00 A12.0,12.0 0 0 1 0.00,88.00 V12.00 A12.0,12.0 0 0 1 12.00,0.00 Z"/><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(894.04,113.00) scale(0.74)" d="M12.00,50.00 A50,50 0 0 1 80.73,3.64 L71.74,25.89 A26,26 0 0 0 36.00,50.00 Z"/></svg></a>
+  <button class="burger" aria-label="Ouvrir le menu" aria-expanded="false"><span class="l1"></span><span class="l2"></span></button>
+</header>
+
+<div class="menu" aria-hidden="true">
+  <div class="m-volet m-gauche">
+    <nav aria-label="Menu principal"><ul>
+      <li><a href="#" data-apercu="r03">Créer ma soutenance</a></li>
+      <li><a href="#templates" data-apercu="b04">Templates</a></li>
+      <li><a href="#tarifs" data-apercu="r06">Tarifs</a></li>
+      <li><a href="#" data-apercu="r14">Suivre ma commande</a></li>
+      <li><a href="#" data-apercu="r27">Contact</a></li>
+    </ul></nav>
+    <div class="m-pied">
+      <p class="serif">Une question avant de te lancer ? On répond sur WhatsApp dans la journée.</p>
+      <a class="bouton" href="#"><span class="pt"></span>Écrire sur WhatsApp</a>
+    </div>
+  </div>
+  <div class="m-volet m-droite" aria-hidden="true">
+    <img class="m-soie" src="medias/soie_rouge.jpg" alt="">
+    <div class="m-apercu"><img src="medias/r03.jpg" alt=""></div>
+    <img class="m-objet" src="medias/a_trois_quarts.png" alt="">
+  </div>
+</div>
+
+<main>
+<!-- ACCUEIL : le « a » au centre, les diapos en orbite ; en défilant, on plonge dans l'anneau -->
+<section class="accueil" aria-label="Accueil">
+  <div class="h-cadre">
+    <div class="fond-heros" aria-hidden="true"><img class="soie-claire" src="medias/soie_claire.jpg" alt=""><span class="halo"></span></div>
+    <div class="monde" aria-hidden="true"><img src="medias/soie_rouge.jpg" alt=""><span class="lueur"></span></div>
+    <h1 class="h-titre anton"><span class="ligne"><span>Ton mémoire devient</span></span><span class="ligne"><span class="rouge">ta soutenance.</span></span></h1>
+    <div class="orbite" aria-hidden="true"><div class="carte-o"><img src="medias/r03.jpg" alt=""></div><div class="carte-o"><img src="medias/r05.jpg" alt=""></div><div class="carte-o"><img src="medias/r06.jpg" alt=""></div><div class="carte-o"><img src="medias/r11.jpg" alt=""></div><div class="carte-o"><img src="medias/r14.jpg" alt=""></div><div class="carte-o"><img src="medias/r18.jpg" alt=""></div><div class="carte-o"><img src="medias/r24.jpg" alt=""></div></div>
+    <img class="porte" src="medias/a_face_vide.png" alt="" aria-hidden="true">
+    <img class="point" src="medias/sphere.png" alt="" aria-hidden="true">
+    <div class="h-bas">
+      <p class="sous serif">Tu envoies ton document, on en tire un PowerPoint prêt à présenter. Sans rien inventer.</p>
+      <div class="h-cta">
+        <a class="bouton magnetique" href="#"><span class="pt"></span>Envoyer mon document</a>
+        <p class="note">Word ou PDF, jusqu'à 200 pages. À partir de 3 000 F, payé après l'aperçu.</p>
+      </div>
+    </div>
+    <p class="h-plonge" aria-hidden="true">Fais défiler pour plonger<i></i></p>
+  </div>
+</section>
+
+<!-- SIGNATURE -->
+<section class="signature" id="demo">
+  <div class="sig-cadre"><div class="fond-soie" aria-hidden="true"><img src="medias/soie_rouge.jpg" alt=""></div>
+    <div class="sig-texte">
+      <h2 class="anton">Regarde ton document se déplier<span class="serif">en diapositives, page après page.</span></h2>
+      <div class="etats">
+        <p class="etat"><b>1. Lecture</b>On lit chaque titre, chaque tableau, chaque chiffre de ton document.</p>
+        <p class="etat"><b>2. Sources</b>Chaque idée garde la page d'où elle vient. Rien n'est ajouté.</p>
+        <p class="etat"><b>3. Mise en scène</b>Les parties deviennent des diapos, avec transitions et animations.</p>
+      </div>
+    </div>
+    <div class="sig-scene">
+      <div class="page sig-page">
+        <div class="scan"></div>
+        <div class="bloc b1"><div class="t" style="width:72%"></div><span class="src">titre, p. 1</span></div>
+        <div class="bloc b2"><div class="l"></div><div class="l"></div><div class="l" style="width:80%"></div><span class="src">problème, p. 4</span></div>
+        <div class="bloc b3"><div class="tab"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="src">tableau, p. 12</span></div>
+        <div class="bloc b4"><div class="l"></div><div class="l" style="width:66%"></div><span class="src">chiffre, p. 18</span></div>
+        <div class="bloc b5"><div class="l" style="width:90%"></div><div class="l"></div><div class="l" style="width:50%"></div><span class="src">conclusion, p. 31</span></div>
+      </div>
+      <div class="sig-diapo"><img src="medias/r05.jpg" alt=""></div>
+      <div class="sig-diapo"><img src="medias/r06.jpg" alt=""></div>
+      <div class="sig-diapo"><img src="medias/r11.jpg" alt=""></div>
+      <div class="sig-diapo"><img src="medias/r14.jpg" alt=""></div>
+      <div class="sig-diapo"><img src="medias/r18.jpg" alt=""></div>
+      <div class="sig-diapo"><img src="medias/r27.jpg" alt=""></div>
+      <div class="compteur"><b>29</b>diapos tirées d'un seul document</div>
+    </div>
+  </div>
+</section>
+
+<!-- PORTAIL 2 : entrer dans la diapo -->
+<section class="portail p-diapo" aria-hidden="true">
+  <div class="p-cadre">
+    <div class="fond-soie"><img src="medias/soie_rouge.jpg" alt=""></div>
+    <p class="p-texte anton">Et maintenant,<br>entre dans ta soutenance</p>
+    <div class="ecran"><img src="medias/r14.jpg" alt=""><span class="voile-rose"></span></div>
+  </div>
+</section>
+
+<!-- ÉTAPES -->
+<section class="etapes" id="etapes">
+  <img class="anneau-fond" src="medias/anneau_fin.png" alt="" aria-hidden="true">
+  <h2 class="anton">Quatre étapes<span class="serif">et tu gardes la main sur chacune.</span></h2>
+  <article class="carte">
+    <div class="num">1</div>
+    <div><h3>Envoie ton document</h3><p>Ton mémoire, ton rapport de stage ou ton exposé, en Word ou en PDF. Ajoute ton nom, ton école et la durée de ta soutenance.</p></div>
+    <div class="vis"><div class="page" style="position:relative;width:46%;transform:rotate(-5deg)"><div class="t"></div><div class="l"></div><div class="l"></div><div class="l" style="width:70%"></div></div></div>
+  </article>
+  <article class="carte">
+    <div class="num">2</div>
+    <div><h3>Vérifie le plan</h3><p>On te propose un plan diapo par diapo. Tu modifies, tu supprimes, tu réordonnes. Si une partie est introuvable dans ton document, on te le dit.</p></div>
+    <div class="vis"><div class="plan-mini"><div>Introduction <span>p. 2</span></div><div>Le problème <span>p. 4</span></div><div>Résultats <span>p. 18</span></div><div class="manque">Perspectives <span style="color:inherit">absente du document</span></div></div></div>
+  </article>
+  <article class="carte">
+    <div class="num">3</div>
+    <div><h3>Regarde l'aperçu</h3><p>Toutes tes diapos en images, avant de payer. Deux nouvelles versions gratuites si quelque chose ne te plaît pas.</p></div>
+    <div class="vis" style="padding:0"><img src="medias/r16.jpg" alt="" style="width:100%;height:100%;object-fit:cover"><span class="filigrane">APERÇU</span></div>
+  </article>
+  <article class="carte sombre">
+    <div class="num">4</div>
+    <div><h3>Paie et télécharge</h3><p>Wave, Orange Money, MTN ou carte. Tu reçois le PowerPoint modifiable, tes notes d'orateur et les questions probables du jury.</p></div>
+    <div class="vis" style="background:#2a2222"><div class="paie"><span>Wave</span><span>Orange Money</span><span>MTN</span><span>Carte</span></div></div>
+  </article>
+</section>
+
+<svg class="vague" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" style="background:var(--rose)"><path id="vague2" fill="#FFFFFF" d="M0,60 C240,0 480,120 720,60 C960,0 1200,120 1440,60 L1440,120 L0,120 Z"/></svg>
+
+<!-- TEMPLATES -->
+<section class="templates" id="templates">
+  <div class="tpl-piste">
+    <div class="tpl-intro">
+      <h2 class="anton">Trois styles</h2>
+      <p>Chaque template change de palette sans perdre sa mise en page. Les transitions Morph se jouent dans ton PowerPoint, le jour de ta soutenance.</p>
+    </div>
+    <div class="tpl">
+      <div class="cadre"><img src="medias/d04.jpg" alt="Diapo du template Sève"></div>
+      <div class="mini"><img src="medias/d15.jpg" alt=""><img src="medias/d19.jpg" alt=""></div>
+      <h3>Sève <small>clair, végétal, objets en verre</small></h3>
+      <div class="nuancier"><i style="background:#fff"></i><i style="background:#0A9D52"></i><i style="background:#06331D"></i></div>
+    </div>
+    <div class="tpl">
+      <div class="cadre"><img src="medias/r24.jpg" alt="Diapo du template Monolithe"></div>
+      <div class="mini"><img src="medias/r15.jpg" alt=""><img src="medias/r19.jpg" alt=""></div>
+      <h3>Monolithe <small>rouge et noir, contraste fort</small></h3>
+      <div class="nuancier"><i style="background:#141010"></i><i style="background:#C8121F"></i><i style="background:#fff"></i></div>
+    </div>
+    <div class="tpl">
+      <div class="cadre"><img src="medias/b04.jpg" alt="Diapo du template Orbite"></div>
+      <div class="mini"><img src="medias/b15.jpg" alt=""><img src="medias/b19.jpg" alt=""></div>
+      <h3>Orbite <small>bleu nuit, calme</small></h3>
+      <div class="nuancier"><i style="background:#fff"></i><i style="background:#2F4BD8"></i><i style="background:#0E1630"></i></div>
+    </div>
+  </div>
+</section>
+
+<!-- MANIFESTE -->
+<section class="manifeste"><div class="fond-soie" aria-hidden="true"><img src="medias/soie_rouge.jpg" alt=""></div>
+  <p id="manifeste">Ton jury connaît ton sujet mieux que personne. Alors on n'invente aucun chiffre, aucun nom, aucun fait. Si ton document ne dit rien sur une partie, la diapo te le signale au lieu de la remplir.</p>
+  <p class="signe serif">Ta soutenance reste la tienne.</p>
+</section>
+
+<!-- TARIFS -->
+<section class="tarifs" id="tarifs"><img class="flotte t1" src="medias/sphere.png" alt="" aria-hidden="true"><img class="flotte t2" src="medias/anneau.png" alt="" aria-hidden="true">
+  <h2 class="anton">Un prix<span class="serif">selon la taille de ton document, affiché avant l'analyse.</span></h2>
+  <div>
+    <div class="ligne-prix"><span>1 à 20 pages</span><b>3 000<small>F</small></b></div>
+    <div class="ligne-prix"><span>21 à 50 pages</span><b>5 000<small>F</small></b></div>
+    <div class="ligne-prix"><span>51 à 100 pages</span><b>8 000<small>F</small></b></div>
+    <div class="ligne-prix"><span>101 à 200 pages</span><b>12 000<small>F</small></b></div>
+    <div class="plus">
+      <div><b>−10 %</b>avec le code d'un ami. Il gagne 500 F pour sa prochaine commande.</div>
+      <div><b>48 h</b>Une retouche à la main par notre équipe, à partir de 3 000 F.</div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="faq">
+  <h2 class="anton">Questions</h2>
+  <div>
+    <details><summary>Et si mon document est un PDF scanné ?</summary><p>On ne peut pas encore lire un PDF scanné : il est refusé avec un message, avant tout paiement. Envoie plutôt le fichier Word d'origine.</p></details>
+    <details><summary>Est-ce que je peux modifier les diapos après ?</summary><p>Oui. Tout est modifiable dans PowerPoint : textes, tableaux et graphiques.</p></details>
+    <details><summary>Que devient mon document ?</summary><p>Il reste privé et il est supprimé automatiquement après 7 jours.</p></details>
+    <details><summary>Je n'ai pas fini, je peux reprendre plus tard ?</summary><p>Oui, pendant 7 jours, avec ton code de suivi et ton numéro WhatsApp.</p></details>
+  </div>
+</section>
+<!-- PORTAIL 3 : le point rouge avale l'écran -->
+<section class="portail p-point" aria-hidden="true">
+  <div class="p-cadre">
+    <p class="p-texte anton">Prêt ?</p>
+    <span class="disque"></span>
+    <img class="bille" src="medias/sphere.png" alt="">
+  </div>
+</section>
+</main>
+
+<footer class="pied">
+  <div class="appel">
+    <p class="serif">Ta soutenance approche ? Commence par envoyer ton document.</p>
+    <a class="bouton noir magnetique" href="#"><span class="pt"></span>Envoyer mon document</a>
+  </div>
+  <div class="geant" aria-hidden="true">axi_power</div>
+  <div class="liens"><a href="#">Conditions</a><a href="#">Confidentialité</a><a href="#">Remboursement</a><a href="#">Contact</a></div>
+</footer>
+
+<div class="maquette">Maquette v4</div>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script>
+const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+gsap.registerPlugin(ScrollTrigger);
+
+/* menu */
+const burger = document.querySelector('.burger');
+burger.addEventListener('click', () => {
+  const o = document.body.classList.toggle('menu-ouvert');
+  burger.setAttribute('aria-expanded', o); burger.setAttribute('aria-label', o ? 'Fermer le menu' : 'Ouvrir le menu');
+  document.querySelector('.menu').setAttribute('aria-hidden', !o);
+});
+const fermerMenu = () => { if (document.body.classList.contains('menu-ouvert')) burger.click(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') fermerMenu(); });
+document.querySelectorAll('.menu nav a').forEach(a => a.addEventListener('click', fermerMenu));
+const apercu = document.querySelector('.m-apercu');
+document.querySelectorAll('.menu nav a').forEach((a, i) => {
+  const changer = () => {
+    const img = apercu.querySelector('img'), src = `medias/${a.dataset.apercu}.jpg`;
+    if (img.getAttribute('src') === src) return;
+    gsap.timeline().to(apercu, {rotate: i % 2 ? 5 : -7, scale: .9, duration: .18, ease: 'power2.in', onComplete: () => img.setAttribute('src', src)})
+      .to(apercu, {rotate: i % 2 ? 3 : -4, scale: 1, duration: .5, ease: 'back.out(2)'});
+    gsap.to('.m-objet', {rotate: (i - 2) * 14, y: (i - 2) * -14, duration: .8, ease: 'power3.out'});
+  };
+  a.addEventListener('pointerenter', changer); a.addEventListener('focus', changer);
+});
+
+/* boutons magnétiques */
+document.querySelectorAll('.magnetique').forEach(b => {
+  b.addEventListener('pointermove', e => {
+    const r = b.getBoundingClientRect();
+    gsap.to(b, {x: (e.clientX - r.left - r.width / 2) * .3, y: (e.clientY - r.top - r.height / 2) * .4, duration: .4, ease: 'power3.out'});
+  });
+  b.addEventListener('pointerleave', () => gsap.to(b, {x: 0, y: 0, duration: .7, ease: 'elastic.out(1,.4)'}));
+});
+
+/* manifeste découpé en mots */
+const m = document.getElementById('manifeste');
+const rouges = ['aucun', 'chiffre,', 'nom,', 'fait.'];
+m.innerHTML = m.textContent.split(' ').map(w => `<span class="mot${rouges.includes(w) ? ' rouge' : ''}">${w}</span>`).join(' ');
+
+if (!calme) {
+  const lenis = new Lenis({lerp: .09});
+  lenis.on('scroll', ScrollTrigger.update);
+  gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
+
+  /* ── accueil ── */
+  const acc = document.querySelector('.accueil'), cadre = acc.querySelector('.h-cadre');
+  const porte = acc.querySelector('.porte'), pt = acc.querySelector('.point'), monde = acc.querySelector('.monde');
+  const orbites = [...acc.querySelectorAll('.carte-o')];
+  const TROU = {x: .469, y: .503, r: .155};   // centre et rayon du trou, mesurés sur l'image
+  const etat = {s: 1, rot: 0, ouv: 1, sortie: 0, angle: 0, entree: 0, vis: 1};
+
+  function poser(){
+    const w = porte.offsetWidth, W = cadre.clientWidth, H = cadre.clientHeight;
+    const haut = parseFloat(getComputedStyle(porte).top);
+    const cx = W / 2 + (TROU.x - .5) * w, cy = haut + (TROU.y - .5) * w;
+    porte.style.transformOrigin = `${TROU.x * 100}% ${TROU.y * 100}%`;
+    porte.style.transform = `translate(-50%,-50%) scale(${etat.s * (.4 + .6 * etat.entree)}) rotate(${etat.rot - (1 - etat.entree) * 40}deg)`;
+    porte.style.opacity = etat.entree * etat.vis;
+    monde.style.setProperty('--cx', cx + 'px'); monde.style.setProperty('--cy', cy + 'px');
+    monde.style.setProperty('--r', (TROU.r * w * etat.s * .98 * etat.entree) + 'px');
+    /* le point : au centre du trou, il s'envole quand on plonge */
+    const d = .13 * w * Math.min(etat.s, 3) * etat.entree, k = Math.min(1, (etat.s - 1) / 5);
+    pt.style.width = d + 'px';
+    pt.style.transform = `translate(${cx - d / 2 - k * w * .9}px, ${cy - .015 * w * etat.s - d / 2 - k * w * .7}px)`;
+    pt.style.opacity = (1 - k) * etat.entree;
+    /* les diapos tournent sur une ellipse autour du « a » ; devant quand elles passent en bas */
+    const mob = W < 860, Rx = Math.min(W * (mob ? .44 : .36), 560) * etat.ouv, Ry = (mob ? .06 : .075) * H * etat.ouv;
+    orbites.forEach((c, i) => {
+      const a = etat.angle + i / orbites.length * Math.PI * 2, sn = Math.sin(a), co = Math.cos(a);
+      const prof = (sn + 1) / 2, sc = (.62 + .5 * prof) * (1 + etat.sortie * 1.6);
+      c.style.zIndex = sn > 0 ? 4 : 2;
+      c.style.opacity = Math.min(1, etat.entree * 1.5) * (1 - etat.sortie) * (.55 + .45 * prof);
+      c.style.transform = `translate(${cx + co * Rx - c.offsetWidth / 2}px, ${cy + sn * Ry - c.offsetHeight / 2}px) scale(${sc}) rotateY(${-co * 28}deg) rotate(${co * 6}deg)`;
+    });
+  }
+  /* rotation continue de l'orbite */
+  gsap.ticker.add((t, dt) => { etat.angle += dt / 1000 * .22 * (1 + etat.sortie * 6); poser(); });
+  addEventListener('resize', poser);
+
+  /* entrée : un seul moment orchestré */
+  gsap.timeline({defaults: {ease: 'expo.out'}})
+    .from('.h-titre .ligne>span', {yPercent: 110, duration: 1.3, stagger: .12})
+    .to(etat, {entree: 1, duration: 1.8, ease: 'expo.out'}, .2)
+    .from('.h-bas>*', {y: 30, opacity: 0, duration: 1, stagger: .1}, .7)
+    .from('.h-plonge', {opacity: 0, duration: .8}, 1.2);
+
+  /* défilement : le titre s'en va, les diapos s'écartent, puis on plonge dans l'anneau */
+  gsap.timeline({scrollTrigger: {trigger: '.accueil', start: 'top top', end: 'bottom bottom', scrub: .6}})
+    .to('.h-titre', {yPercent: -60, opacity: 0, duration: .6, ease: 'power2.in'}, 0)
+    .to('.h-bas, .h-plonge', {y: 50, opacity: 0, duration: .5, ease: 'power2.in'}, 0)
+    .to(etat, {ouv: 1.9, sortie: 1, duration: .9, ease: 'power2.in'}, .1)
+    .to(etat, {s: 26, rot: -14, duration: 2, ease: 'power3.in'}, .7)
+    .to(etat, {vis: 0, duration: .25}, 2.45);
+
+  /* signature : document qui se déplie en diapos */
+  const W = () => document.querySelector('.sig-scene').getBoundingClientRect().width;
+  const grille = [[-36, -30, -6], [0, -36, 3], [36, -30, -4], [-36, 22, 5], [0, 28, -3], [36, 22, 4]];
+  const st = gsap.timeline({scrollTrigger: {trigger: '.signature', start: 'top top', end: 'bottom bottom', scrub: .8}});
+  st.to('.scan', {opacity: 1, duration: .1})
+    .to('.scan', {top: '100%', duration: 1.4, ease: 'none'})
+    .to('.scan', {opacity: 0, duration: .1})
+    .to('.etat:nth-child(1)', {opacity: 0, duration: .2}, 1.2)
+    .to('.etat:nth-child(2)', {opacity: 1, duration: .2}, 1.3);
+  document.querySelectorAll('.sig-page .bloc').forEach((b, i) => {
+    st.to(b, {backgroundColor: 'rgba(200,18,31,.10)', outline: '1.5px solid #C8121F', outlineOffset: '4px', duration: .15}, .3 + i * .25)
+      .to(b.querySelector('.src'), {opacity: 1, duration: .15}, .35 + i * .25);
+  });
+  st.to('.etat:nth-child(2)', {opacity: 0, duration: .2}, 2.6)
+    .to('.etat:nth-child(3)', {opacity: 1, duration: .2}, 2.7)
+    .to('.sig-page', {scale: .55, rotateX: 55, opacity: 0, duration: 1, ease: 'power2.in'}, 2.6)
+    .to('.sig-page .src', {opacity: 0, duration: .2}, 2.6);
+  document.querySelectorAll('.sig-diapo').forEach((d, i) => {
+    const [x, y, r] = grille[i];
+    st.fromTo(d, {xPercent: 0, yPercent: 0, scale: .25, rotate: 0, opacity: 0},
+      {xPercent: x * 3.1, yPercent: y * 2.5, scale: 1, rotate: r, opacity: 1, duration: 1.1, ease: 'expo.out'}, 2.9 + i * .12);
+  });
+  st.to('.compteur', {opacity: 1, duration: .3}, 4.2).to({}, {duration: .6});
+
+
+  /* portail 2 : la diapo se redresse, grandit jusqu'à remplir l'écran, puis devient le rose des étapes */
+  const couvre = () => { const e = document.querySelector('.ecran'); return Math.max(innerWidth / e.offsetWidth, innerHeight / e.offsetHeight) * 1.08; };
+  gsap.timeline({scrollTrigger: {trigger: '.p-diapo', start: 'top top', end: 'bottom bottom', scrub: .6, invalidateOnRefresh: true}})
+    .fromTo('.ecran', {rotateX: 22, rotateY: -18, rotateZ: 4, scale: .8}, {rotateX: 0, rotateY: 0, rotateZ: 0, scale: 1, top: '52%', duration: 1, ease: 'power2.out'}, 0)
+    .to('.p-diapo .p-texte', {opacity: 0, y: -50, duration: .4}, .7)
+    .to('.ecran', {scale: couvre, top: '50%', borderRadius: 0, duration: 1.4, ease: 'power3.in'}, 1.1)
+    .to('.voile-rose', {opacity: 1, duration: .5}, 2.2);
+
+  /* étapes : l'anneau de fond tourne avec le défilement */
+  gsap.to('.anneau-fond', {rotate: 120, yPercent: 30, ease: 'none', scrollTrigger: {trigger: '.etapes', start: 'top bottom', end: 'bottom top', scrub: true}});
+  /* tarifs : objets en parallaxe */
+  gsap.fromTo('.tarifs .t1', {yPercent: 80}, {yPercent: -120, rotate: 40, ease: 'none', scrollTrigger: {trigger: '.tarifs', start: 'top bottom', end: 'bottom top', scrub: true}});
+  gsap.fromTo('.tarifs .t2', {yPercent: -40, rotate: -30}, {yPercent: 140, rotate: 60, ease: 'none', scrollTrigger: {trigger: '.tarifs', start: 'top bottom', end: 'bottom top', scrub: true}});
+
+  /* portail 3 : la bille rouge grossit et avale l'écran, on arrive dans le pied rouge */
+  const avale = () => Math.hypot(innerWidth, innerHeight) / 120 * 2.3;
+  gsap.timeline({scrollTrigger: {trigger: '.p-point', start: 'top top', end: 'bottom bottom', scrub: .6, invalidateOnRefresh: true}})
+    .fromTo('.p-point .bille', {scale: .2, y: 120}, {scale: 1, y: 0, duration: .6, ease: 'back.out(2)'}, 0)
+    .to('.p-point .p-texte', {opacity: 0, scale: .9, duration: .4}, .7)
+    .to('.p-point .bille', {scale: 3, duration: .5, ease: 'power2.in'}, .8)
+    .to('.p-point .bille', {scale: avale, duration: 1, ease: 'power3.in'}, 1.3)
+    .set('.p-point .disque', {scale: 3}, 1.3)
+    .to('.p-point .disque', {scale: avale, duration: 1, ease: 'power3.in'}, 1.3)
+    .to('.p-point .disque', {opacity: 1, duration: .5, ease: 'none'}, 1.6)
+    .to('.p-point .bille', {opacity: 0, duration: .35, ease: 'none'}, 1.85);
+
+  /* vagues animées */
+  gsap.to('#vague2', {attr: {d: 'M0,60 C240,120 480,0 720,60 C960,120 1200,0 1440,60 L1440,120 L0,120 Z'}, duration: 3.5, repeat: -1, yoyo: true, ease: 'sine.inOut'});
+
+  /* cartes empilées : la carte du dessous recule quand la suivante arrive */
+  const cartes = gsap.utils.toArray('.carte');
+  cartes.forEach((c, i) => {
+    if (i === cartes.length - 1) return;
+    gsap.to(c, {scale: .92, filter: 'brightness(.9)', scrollTrigger: {trigger: cartes[i + 1], start: 'top 85%', end: 'top 20%', scrub: true}});
+  });
+
+  /* galerie horizontale épinglée */
+  const piste = document.querySelector('.tpl-piste');
+  gsap.to(piste, {x: () => -(piste.scrollWidth - innerWidth), ease: 'none',
+    scrollTrigger: {trigger: '.templates', pin: true, scrub: .6, end: () => '+=' + (piste.scrollWidth - innerWidth), invalidateOnRefresh: true}});
+  gsap.utils.toArray('.tpl .mini').forEach(mn => gsap.from(mn, {y: 120, ease: 'none', scrollTrigger: {trigger: '.templates', start: 'top top', end: () => '+=' + (piste.scrollWidth - innerWidth), scrub: true}}));
+
+  /* texte mot par mot */
+  gsap.to('#manifeste .mot', {opacity: 1, stagger: .1, ease: 'none', scrollTrigger: {trigger: '.manifeste', start: 'top 70%', end: 'bottom 75%', scrub: true}});
+
+  /* titres révélés */
+  gsap.utils.toArray('.etapes>h2, .tarifs h2, .faq h2').forEach(h => gsap.from(h, {clipPath: 'inset(0 0 100% 0)', y: 40, duration: 1.1, ease: 'expo.out', scrollTrigger: {trigger: h, start: 'top 85%'}}));
+  /* grand nom du pied qui glisse */
+  /* les déclencheurs sont créés hors de l'ordre de la page : on les trie avant de calculer les positions */
+  ScrollTrigger.sort(); addEventListener('load', () => { ScrollTrigger.sort(); ScrollTrigger.refresh(); });
+  gsap.from('.pied .geant', {xPercent: 18, ease: 'none', scrollTrigger: {trigger: '.pied', start: 'top bottom', end: 'bottom bottom', scrub: true}});
+} else {
+  document.querySelectorAll('.sig-diapo').forEach((d, i) => { d.style.opacity = 1; d.style.position = 'relative'; d.style.left = 'auto'; d.style.top = 'auto'; d.style.width = '100%'; d.style.marginTop = '12px'; });
+}
+</script>
+</body>
+</html>
