@@ -1,4 +1,6 @@
 """Le travailleur : exécute les tâches longues une par une. Lancer : python -m serveur.travailleur"""
+import json
+import shutil
 import sys
 import time
 from collections.abc import Callable
@@ -9,7 +11,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from serveur.file_taches import ajouter_tache, echouer_tache, prendre_tache, terminer_tache
-from serveur.modeles import EtatTache, Fichier, Journal, Tache
+from serveur.modeles import Commande, EtatTache, Fichier, Journal, StatutCommande, Tache
+from serveur.tarifs import PagesHorsLimite, prix_pour
 
 CONSERVATION = timedelta(days=7)
 INTERVALLE_NETTOYAGE = timedelta(hours=1)
@@ -41,7 +44,38 @@ def nettoyer(session: Session, tache: Tache) -> None:
         ajouter_tache(session, 'nettoyer', executer_apres=maintenant + INTERVALLE_NETTOYAGE)
 
 
-TACHES: dict[str, Callable[[Session, Tache], None]] = {'nettoyer': nettoyer}
+def lire_document(session: Session, tache: Tache) -> None:
+    """Lit le document envoyé, range ce qui en est extrait, puis pose le nombre de pages et le prix.
+    Un fichier refusé n'est pas une panne : la tâche se termine et l'étudiant voit le message.
+    Une autre erreur (conversion impossible…) remonte, et la file retente la tâche."""
+    import extraction
+    from extraction.refus import FichierRefuse
+
+    commande = session.get(Commande, tache.commande_id)
+    source = Path(tache.donnees['source'])
+    dossier_images = source.parent / 'images'
+    shutil.rmtree(dossier_images, ignore_errors=True)  # restes d'un essai précédent
+    try:
+        doc = extraction.extraire(source, dossier_images)
+    except FichierRefuse as e:
+        commande.refus, commande.statut = e.raison, StatutCommande.echec
+        return
+    commande.pages = doc.pages
+    try:
+        commande.prix = prix_pour(session, doc.pages)
+    except PagesHorsLimite:
+        commande.refus, commande.statut = 'pages', StatutCommande.echec
+        return
+
+    extrait = source.parent / 'extrait.json'
+    extrait.write_text(json.dumps(doc.vers_dict(), ensure_ascii=False), encoding='utf-8')
+    supprimer_le = datetime.now(UTC) + CONSERVATION
+    session.add(Fichier(commande_id=commande.id, role='extrait', chemin=str(extrait), supprimer_le=supprimer_le))
+    for image in sorted(dossier_images.glob('*')) if dossier_images.is_dir() else []:
+        session.add(Fichier(commande_id=commande.id, role='images', chemin=str(image), supprimer_le=supprimer_le))
+
+
+TACHES: dict[str, Callable[[Session, Tache], None]] = {'nettoyer': nettoyer, 'lire_document': lire_document}
 
 
 def executer_une(session: Session) -> bool:
