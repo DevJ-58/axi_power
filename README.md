@@ -55,6 +55,47 @@ Types de diapos et champs :
 Chaque diapo accepte `notes` (notes de l'orateur) et `source` (page du document).
 Le nombre de diapos suit le contenu : rien n'est ajouté pour atteindre un total.
 
+## Le serveur (socle)
+
+Le dossier `serveur/` contient l'API et le travailleur. La base de données est PostgreSQL
+(un projet Supabase gratuit pendant le développement).
+
+**Configurer (une fois)** : copier `.env.example` en `.env`, puis coller dans `DATABASE_URL`
+l'adresse « Session pooler » du projet Supabase (bouton Connect). `.env` n'est jamais commité.
+
+```powershell
+.venv\Scripts\python -m alembic upgrade head
+```
+
+**Lancer** (deux terminaux) :
+
+```powershell
+.venv\Scripts\python -m uvicorn serveur.api:creer_app --factory --reload
+```
+
+```powershell
+.venv\Scripts\python -m serveur.travailleur
+```
+
+Puis ouvrir http://localhost:8000/api/sante, http://localhost:8000/api/tarifs et la
+documentation automatique http://localhost:8000/docs.
+
+**Les pièces, en une phrase chacune :**
+- **L'API** (`serveur/api.py`) répond vite au site ; elle ne fait jamais de travail long.
+- **Le travailleur** (`serveur/travailleur.py`) fait les travaux longs un par un ; pour l'instant
+  il efface chaque heure les fichiers arrivés au bout de leurs 7 jours.
+- **La file de tâches** (`serveur/file_taches.py`) est une table de la base : rien n'est perdu
+  au redémarrage, deux travailleurs ne prennent jamais la même tâche, une tâche qui plante est
+  retentée 3 fois.
+- **Les migrations** (`serveur/migrations/`, Alembic) créent et font évoluer les tables ; la
+  première pose aussi les 4 tarifs du cahier des charges.
+- **Le prix** (`serveur/tarifs.py`) est toujours calculé par le serveur, jamais par le navigateur.
+
+**Tests** : `.venv\Scripts\python -m pytest -q`. Ceux du serveur tournent dans un schéma séparé
+(`SCHEMA_TESTS`, par défaut `tests`) du même projet : ils vident leurs tables à chaque test mais ne
+touchent jamais aux tables de `public`. Pour tout effacer ensuite, dans l'éditeur SQL de Supabase :
+`DROP SCHEMA tests CASCADE;`
+
 ## Choix techniques
 
 - **Morph et les anciens PowerPoint** : chaque transition est écrite avec un repli
