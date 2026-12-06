@@ -1,0 +1,15 @@
+// Brouillon de l'écran 2, gardé dans l'onglet : un rafraîchissement ne perd pas la saisie.
+// Un seul brouillon : si l'étudiant envoie un autre fichier, ses champs reviennent (pas le logo).
+const CLE = 'axi_infos'
+
+export function lireBrouillon() {
+  try {
+    return JSON.parse(sessionStorage.getItem(CLE)) ?? null
+  } catch {
+    return null
+  }
+}
+
+export function ecrireBrouillon(code, champs, { logoChoisi = false, logoEnregistre = false } = {}) {
+  sessionStorage.setItem(CLE, JSON.stringify({ code, champs, logoChoisi, logoEnregistre }))
+}

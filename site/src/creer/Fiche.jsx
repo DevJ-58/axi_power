@@ -2,7 +2,7 @@
 
 import { fcfa } from './format.js'
 
-export function Fiche({ nom, pages, prix, code }) {
+export function Fiche({ nom, pages, prix, code, type = null }) {
   const valeur = v => <dd className={v == null ? 'vide' : undefined}>{v ?? '—'}</dd>
   return (
     <aside className="fiche" aria-label="Ta commande">
@@ -10,7 +10,7 @@ export function Fiche({ nom, pages, prix, code }) {
       <dl>
         <dt>Document</dt>{valeur(nom)}
         <dt>Pages</dt>{valeur(pages)}
-        <dt>Type</dt>{valeur(null)}
+        <dt>Type</dt>{valeur(type)}
         <dt>Template</dt>{valeur(null)}
         <dt>Diapos</dt>{valeur(null)}
       </dl>

@@ -55,3 +55,25 @@ export async function lireEnvoi(code) {
   if (!reponse.ok) throw await erreurDe(reponse)
   return reponse.json()
 }
+
+/** Des champs du formulaire sont faux : { champ: message }. */
+export class ErreursChamps extends Error {
+  constructor(erreurs) { super('Champs à corriger'); this.erreurs = erreurs }
+}
+/** La commande ne peut plus être modifiée (analyse lancée, expirée…) : `message` est pour l'étudiant. */
+export class CommandeFermee extends Error {}
+
+/** Enregistre les informations de l'écran 2 ; renvoie { enregistre, logo }. */
+export async function enregistrerInformations(code, champs, logo, retirerLogo) {
+  const corps = new FormData()
+  Object.entries(champs).forEach(([nom, valeur]) => corps.append(nom, valeur ?? ''))
+  if (logo) corps.append('logo', logo)
+  else if (retirerLogo) corps.append('retirer_logo', 'true')
+  const reponse = await appeler(`/api/commandes/${encodeURIComponent(code)}/informations`, { method: 'PUT', body: corps })
+  if (reponse.ok) return reponse.json()
+  const contenu = await reponse.json().catch(() => ({}))
+  if ((reponse.status === 422 || reponse.status === 413) && contenu.erreurs) throw new ErreursChamps(contenu.erreurs)
+  if (reponse.status === 409 && contenu.message) throw new CommandeFermee(contenu.message)
+  if (reponse.status === 404) throw new CommandeIntrouvable()
+  throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
+}

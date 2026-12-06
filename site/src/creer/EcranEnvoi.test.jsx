@@ -53,7 +53,7 @@ test('dépôt → lecture → prix', async () => {
   const continuer = screen.getByRole('button', { name: 'Continuer' })
   expect(continuer).toBeEnabled()
   fireEvent.click(continuer)
-  expect(await screen.findByText('Étape suivante en construction.')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Toi et ta soutenance' })).toBeInTheDocument()
 })
 
 test('refus du serveur', async () => {
