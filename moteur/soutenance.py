@@ -6,6 +6,7 @@ import difflib
 import re
 
 from moteur.anonymisation import reinjecter
+from moteur.formes import LIMITES
 from serveur.style import PALETTES
 
 RESSEMBLANCE = 0.8
@@ -105,4 +106,10 @@ def assembler_soutenance(commande, analyse: dict, parties_remplies: list[list[di
                         'intercalaires': list(fixes.get('intercalaires') or [])},
         'merci': {},
     }
-    return reinjecter(soutenance, analyse.get('table') or {})
+    soutenance = reinjecter(soutenance, analyse.get('table') or {})
+    for partie in soutenance['parties']:  # « la légende du document, ou aucune » : jamais coupée
+        for d in partie['diapos']:
+            for porteur in [d] + list(d.get('images') or []):
+                if len(porteur.get('legende') or '') > LIMITES['legende']:
+                    del porteur['legende']
+    return soutenance

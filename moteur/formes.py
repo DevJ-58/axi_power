@@ -27,6 +27,7 @@ INTERDITS = ('[E-MAIL]', '[TÉLÉPHONE]')
 
 _CELLULE_NOMBRE = re.compile(r'^\s*[-−]?\d[\d   .,]*\s*(%|[A-Za-zÀ-ÿ/²³µ]{1,6})?\s*$')
 _QUESTION = re.compile(r'[^.!?\n]*\?')
+_MILLIERS = re.compile(r'\d[.,]\d{3}(?!\d)')  # « 1.250 » : mille ou 1,25 ? on ne devine pas
 
 
 @dataclass
@@ -62,8 +63,12 @@ def colonnes_nombres(tableau: Bloc) -> list[int]:
     if len(lignes) < 2:
         return []
     largeur = min(len(ligne) for ligne in lignes)
-    return [j for j in range(largeur)
-            if all(_CELLULE_NOMBRE.match(ligne[j] or '') for ligne in lignes[1:])]
+    return [j for j in range(largeur) if all(_nombre_sur(ligne[j] or '') for ligne in lignes[1:])]
+
+
+def _nombre_sur(cellule: str) -> bool:
+    ambigu = ('.' in cellule and ',' in cellule) or _MILLIERS.search(cellule)
+    return bool(_CELLULE_NOMBRE.match(cellule)) and not ambigu
 
 
 def formes_permises(r: Ressources) -> list[str]:
@@ -144,23 +149,27 @@ def _plie(t: str) -> str:
     return ''.join(t.split()).lower()
 
 
+def _d(v) -> dict:
+    return v if isinstance(v, dict) else {}
+
+
 def textes_de(rep: dict) -> list[tuple[str, str]]:
     """(champ de LIMITES, texte) pour chaque texte écrit par l'IA dans une diapo."""
-    c, forme, sortie = rep.get('contenu') or {}, rep.get('forme'), [('titre', rep.get('titre'))]
+    c, forme, sortie = _d(rep.get('contenu')), rep.get('forme'), [('titre', rep.get('titre'))]
     if forme == 'points_cles':
         for p in c.get('puces') or []:
-            sortie += [('puce_titre', (p or {}).get('titre')), ('puce_texte', (p or {}).get('texte'))]
+            sortie += [('puce_titre', _d(p).get('titre')), ('puce_texte', _d(p).get('texte'))]
     elif forme == 'chiffres_cles':
         for v in c.get('valeurs') or []:
-            sortie += [('valeur', (v or {}).get('valeur')), ('libelle', (v or {}).get('libelle'))]
+            sortie += [('valeur', _d(v).get('valeur')), ('libelle', _d(v).get('libelle'))]
     elif forme == 'processus':
         for e in c.get('etapes') or []:
-            sortie += [('etape_titre', (e or {}).get('titre')), ('etape_texte', (e or {}).get('texte'))]
+            sortie += [('etape_titre', _d(e).get('titre')), ('etape_texte', _d(e).get('texte'))]
     elif forme == 'cycle':
         sortie += [('cycle_etape', e) for e in c.get('etapes') or []]
     elif forme == 'avant_apres':
         for cote in ('avant', 'apres'):
-            bloc = c.get(cote) or {}
+            bloc = _d(c.get(cote))
             sortie += [('ba_titre', bloc.get('titre'))] + [('ba_point', p) for p in bloc.get('points') or []]
     elif forme == 'question':
         sortie += [('question', c.get('texte')), ('sous_texte', c.get('sous_texte'))]
@@ -170,7 +179,7 @@ def textes_de(rep: dict) -> list[tuple[str, str]]:
         if c.get('serie'):
             sortie.append(('serie', c.get('serie')))
         if c.get('chiffre'):
-            sortie += [('valeur', c['chiffre'].get('valeur')), ('libelle', c['chiffre'].get('libelle'))]
+            sortie += [('valeur', _d(c['chiffre']).get('valeur')), ('libelle', _d(c['chiffre']).get('libelle'))]
     return sortie
 
 
@@ -216,7 +225,7 @@ def erreurs_forme(rep: dict, r: Ressources, mesure: Callable[[str], int]) -> lis
                     erreurs.append(f'tableau : colonnes entre 0 et {largeur - 1}, {COLONNES_MAX} au plus.')
                 elif not erreurs:
                     for i in [0] + _rangees(c):
-                        if any(len(t.lignes[i][j] or '') > LIMITES['cellule'] for j in cols):
+                        if any(mesure(t.lignes[i][j] or '') > LIMITES['cellule'] for j in cols):
                             erreurs.append('tableau : une cellule gardée est trop longue ; choisis d\'autres colonnes.')
                             break
             else:
@@ -227,19 +236,24 @@ def erreurs_forme(rep: dict, r: Ressources, mesure: Callable[[str], int]) -> lis
                     erreurs.append('graphique : colonne des catégories inconnue.')
                 if c.get('forme') not in FORMES_GRAPHIQUE:
                     erreurs.append(f"graphique : forme parmi {', '.join(FORMES_GRAPHIQUE)}.")
-                elif c['forme'] == 'anneau' and not erreurs and any(
+                if not erreurs and any(mesure(t.lignes[i][c['categories']] or '') > LIMITES['cellule']
+                                       for i in _rangees(c)):
+                    erreurs.append('graphique : une catégorie est trop longue ; choisis d\'autres rangées.')
+                if c.get('forme') == 'anneau' and not erreurs and any(
                         _valeur(t.lignes[i][c['valeurs']]) < 0 for i in _rangees(c)):
                     erreurs.append('graphique : un anneau ne peut pas montrer une valeur négative.')
-    if forme in ('texte_image',) and c.get('image') not in r.images:
+    if forme in ('texte_image',) and not (_entier(c.get('image')) and c['image'] in r.images):
         erreurs.append(f"texte_image : image inconnue ({', '.join(map(str, r.images))} possibles).")
-    if forme == 'galerie' and isinstance(c.get('images'), list) and any(i not in r.images for i in c['images']):
+    if forme == 'galerie' and isinstance(c.get('images'), list) and any(
+            not _entier(i) or i not in r.images for i in c['images']):
         erreurs.append(f"galerie : image inconnue ({', '.join(map(str, r.images))} possibles).")
     for champ, texte in textes_de(rep):
-        if champ in ('titre',) or texte is not None:
+        if champ != 'sous_texte' or texte is not None:  # tout champ demandé est obligatoire
             if not _texte(texte):
                 erreurs.append(f'{forme} : un texte ({champ}) est vide.')
             elif mesure(texte) > LIMITES[champ]:
-                erreurs.append(f'{forme} : « {texte[:30]}… » dépasse {LIMITES[champ]} caractères ({champ}).')
+                erreurs.append(f'{forme} : « {texte[:30]}… » dépasse {LIMITES[champ]} caractères ({champ}) : '
+                               f'{mesure(texte)} avec les vrais noms.')
     tout = ' '.join(t for _, t in textes_de(rep) if isinstance(t, str)) + ' ' + str(rep.get('notes') or '')
     if any(i in tout for i in INTERDITS):
         erreurs.append('Aucun [E-MAIL] ni [TÉLÉPHONE] sur une diapo ou dans les notes.')

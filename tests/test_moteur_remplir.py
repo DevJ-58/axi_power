@@ -105,3 +105,19 @@ def test_chiffre_inconnu_redemande_puis_bloque(tmp_path):
 def test_consigne_dans_la_langue():
     assert 'anglais' in consigne_remplir('en', ['points_cles'], 100)
     assert '100 mots' in consigne_remplir('fr', ['points_cles'], 100)
+
+
+def test_chiffre_tolere_au_dernier_essai_meme_apres_json_invalide(tmp_path):
+    # 1er essai : JSON coupé (le vérificateur n'est pas appelé) ; le 3e essai doit quand même tolérer le chiffre
+    fausse = json.dumps(reponse(diapo_puces(texte='Le débit atteint 99 litres.'), diapo_tableau()))
+    ia = IASimulee(['{"diapos": [', fausse, fausse])
+    resultat = demander(ia, 'c', 'doc', SCHEMA_REMPLIR, verifier=verifier())
+    assert diapos_finales(resultat, PLAN, R, DOC, Path(tmp_path))[0]['bloquee']['nombres'] == ['99']
+
+
+def test_longueur_reelle_des_reperes_annoncee():
+    c = consigne_remplir('fr', ['points_cles'], 100, TABLE)
+    assert '[ÉTUDIANT-1]' in c and str(len(TABLE['[ÉTUDIANT-1]'])) in c
+    titre = '[ÉTUDIANT-1] ' + 'x' * (LIMITES['titre'] - 20)
+    message = verifier()(reponse(diapo_puces(titre=titre), diapo_tableau()))
+    assert str(len(titre.replace('[ÉTUDIANT-1]', TABLE['[ÉTUDIANT-1]']))) in message

@@ -130,7 +130,7 @@ def etape(session: Session, commande: Commande) -> str:
         if (partiel['unites'].get(cle) or {}).get('empreinte') == empreinte:
             continue
         r = ressources_partie(anonyme, structure, partie)
-        reponse = demander(ia, consigne_remplir(commande.langue, formes_permises(r), mots),
+        reponse = demander(ia, consigne_remplir(commande.langue, formes_permises(r), mots, resultat['table']),
                            entree_remplir(anonyme, structure, partie, plan_partie), SCHEMA_REMPLIR,
                            journal=_noter(session, commande, cle),
                            verifier=verifier_remplir(plan_partie, r, anonyme, resultat['table'], mots))

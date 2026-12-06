@@ -45,7 +45,7 @@ def test_fixes_budget_et_chiffres():
     assert v(avec_40) is None  # 40 % est dans le document
     faux = bonne(sommaire=mots(8) + ' 75 %')
     v = verifier_fixes(PLAN, DOC, MOTS)
-    assert v(faux) and v(faux) and v(faux) is None  # redemandé 2 fois, toléré au 3e
+    assert v(faux, 1) and v(faux, 2) and v(faux, 3) is None  # redemandé 2 fois, toléré au 3e
 
 
 def test_entree_et_consigne():

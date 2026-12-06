@@ -66,3 +66,14 @@ def test_assembler_soutenance(tmp_path):
     chemin = tmp_path / 'soutenance.json'
     chemin.write_text(json.dumps(s, ensure_ascii=False), encoding='utf-8')
     assert charger(str(chemin))['meta']['titre'] == 'Irriguer juste'
+
+
+def test_legende_trop_longue_retiree(tmp_path):
+    from moteur.formes import LIMITES
+    commande = SimpleNamespace(theme='Irriguer juste', nom_etudiant='Awa Koné', ecole='INP-HB', encadreur='Dr Yao',
+                               type_document='memoire', langue='fr', palette='bleu')
+    image = {'type': 'texte_image', 'titre': 'T', 'texte': 't', 'image': 'i.png', 'notes': '', 'source': 'p. 1',
+             'legende': 'Photo de [ÉTUDIANT-1] ' + 'x' * (LIMITES['legende'] - 25)}
+    analyse = {'trame': 'courte', 'plan': PLAN, 'table': {'[ÉTUDIANT-1]': 'Awa Koné Bamba Ouattara Kouassi'}}
+    s = assembler_soutenance(commande, analyse, [[image]], FIXES, None)
+    assert 'legende' not in s['parties'][0]['diapos'][0]  # « la légende du document, ou aucune »

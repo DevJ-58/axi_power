@@ -11,13 +11,13 @@ from extraction.modele import DocumentExtrait
 from extraction.structure import Structure
 from moteur.anonymisation import reinjecter
 from moteur.formes import LIMITES, Ressources, diapo_generateur, erreurs_forme, ressources, textes_de
+from moteur.ia import ESSAIS
 from moteur.nombres import absents
 from moteur.notes import dans_le_budget
 from moteur.plan import LANGUES
 from moteur.repartition import PartiePlan
 
 MOTS_MAX_ENTREE = 15000
-ESSAIS_CHIFFRES = 2  # aux 2 premiers essais un chiffre absent fait redemander ; au 3e la diapo est bloquée
 
 SCHEMA_REMPLIR = {
     'type': 'object',
@@ -110,9 +110,12 @@ def texte_partie(doc: DocumentExtrait, structure: Structure, partie: PartiePlan,
     return '\n\n'.join(t for _, t in entrees)
 
 
-def consigne_remplir(langue: str, formes: list[str], mots_notes: int) -> str:
+def consigne_remplir(langue: str, formes: list[str], mots_notes: int, table: dict[str, str] | None = None) -> str:
     regles = '\n'.join(f'- {f} : {REGLES_FORMES[f]}' for f in formes if f in REGLES_FORMES)
     limites = ', '.join(f'{k} {v}' for k, v in LIMITES.items())
+    reperes = ', '.join(f'{k} = {len(v)} caractères' for k, v in (table or {}).items())
+    if reperes:
+        limites += f". Chaque repère compte pour la longueur du vrai nom : {reperes}"
     return (
         "Tu aides un étudiant à préparer la soutenance de son document. Voici une partie de ce document ; "
         "chaque passage commence par sa page, par exemple [p. 12]. Les tableaux et les images y sont "
@@ -147,30 +150,33 @@ def chiffres_absents(rep: dict, plan_diapo: dict, doc: DocumentExtrait) -> list[
 def verifier_remplir(plan: dict, r: Ressources, doc: DocumentExtrait, table: dict[str, str],
                      mots_notes: int) -> Callable[[dict], str | None]:
     attendues = plan.get('diapos') or []
-    appels = 0
 
     def mesure(texte: str) -> int:
         return len(reinjecter(texte, table))
 
-    def verifier(reponse: dict) -> str | None:
-        nonlocal appels
-        appels += 1
+    def verifier(reponse: dict, essai: int = 1) -> str | None:
         diapos = reponse.get('diapos')
         if not isinstance(diapos, list) or len(diapos) != len(attendues):
             return f'Donne exactement {len(attendues)} diapos, dans l’ordre du plan.'
         for k, (rep, voulue) in enumerate(zip(diapos, attendues), start=1):
-            erreurs = erreurs_forme(rep, r, mesure)
+            try:
+                erreurs = erreurs_forme(rep, r, mesure)
+                if not erreurs:
+                    diapo_generateur(rep, r, Path('images'))  # la conversion ne doit jamais planter plus tard
+            except (KeyError, TypeError, AttributeError, IndexError, ValueError):
+                erreurs = ['contenu mal formé : respecte exactement la forme demandée.']
             if erreurs:
                 return f'Diapo {k} : {erreurs[0]}'
             if not dans_le_budget(str(rep.get('notes') or ''), mots_notes):
                 return f'Diapo {k} : les notes doivent faire environ {mots_notes} mots.'
-            if appels <= ESSAIS_CHIFFRES:
+            if essai < ESSAIS:  # au dernier essai, un chiffre absent bloque la diapo au lieu de tout faire échouer
                 manquants = chiffres_absents(rep, voulue, doc)
                 if manquants:
                     return (f"Diapo {k} : {', '.join(manquants)} n'est pas écrit dans ses pages. "
                             "Recopie seulement les chiffres du texte, sans calculer.")
         return None
 
+    verifier.avec_essai = True
     return verifier
 
 

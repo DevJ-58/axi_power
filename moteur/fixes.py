@@ -8,11 +8,11 @@ import json
 from collections.abc import Callable
 
 from extraction.modele import DocumentExtrait
+from moteur.ia import ESSAIS
 from moteur.nombres import absents
 from moteur.notes import dans_le_budget
 from moteur.plan import LANGUES
 
-ESSAIS_CHIFFRES = 2
 
 SCHEMA_FIXES = {
     'type': 'object',
@@ -63,11 +63,8 @@ def fixes_absents(rep: dict, doc: DocumentExtrait) -> list[str]:
 def verifier_fixes(plan: dict, doc: DocumentExtrait, mots: dict[str, int]) -> Callable[[dict], str | None]:
     """mots : budget par rôle ; 0 pour intercalaire (trame courte) ou conclusion (absente) = texte vide attendu."""
     nb_inter = len(plan.get('parties') or []) if mots.get('intercalaire') else 0
-    appels = 0
 
-    def verifier(rep: dict) -> str | None:
-        nonlocal appels
-        appels += 1
+    def verifier(rep: dict, essai: int = 1) -> str | None:
         for role in ('couverture', 'sommaire'):
             if not dans_le_budget(rep.get(role) or '', mots[role]):
                 return f'Les notes de {role} doivent faire environ {mots[role]} mots.'
@@ -83,10 +80,11 @@ def verifier_fixes(plan: dict, doc: DocumentExtrait, mots: dict[str, int]) -> Ca
             return 'Pas de conclusion : laisse le champ conclusion vide.'
         if any(i in _ecrit(rep) for i in ('[E-MAIL]', '[TÉLÉPHONE]')):
             return "N'écris jamais [E-MAIL] ni [TÉLÉPHONE]."
-        if appels <= ESSAIS_CHIFFRES:
+        if essai < ESSAIS:
             manquants = fixes_absents(rep, doc)
             if manquants:
                 return f"{', '.join(manquants)} n'est pas écrit dans le document. N'écris que ses chiffres."
         return None
 
+    verifier.avec_essai = True
     return verifier

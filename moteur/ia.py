@@ -91,7 +91,8 @@ def demander(fournisseur: Fournisseur, consigne: str, document: str, schema: dic
             valeur = None
         refus = None if _conforme(valeur, schema) else 'JSON non conforme au schéma.'
         if refus is None and verifier is not None:
-            refus = verifier(valeur)
+            # un vérificateur marqué avec_essai reçoit le numéro d'essai (1 à ESSAIS), même après un JSON invalide
+            refus = verifier(valeur, essai) if getattr(verifier, 'avec_essai', False) else verifier(valeur)
         if refus is None:
             if journal:
                 journal({'modele': fournisseur.modele, 'duree_ms': int((time.monotonic() - debut) * 1000),

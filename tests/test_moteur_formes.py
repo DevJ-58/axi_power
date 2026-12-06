@@ -123,3 +123,49 @@ def test_limites_tiennent_dans_le_generateur(tmp_path):
     attendu = len(planifier(charger(str(chemin))))
     rapport = construire(str(chemin), str(tmp_path / 'limites.pptx'))
     assert rapport['n'] == attendu  # aucune diapo coupée en deux, aucun texte refusé
+
+
+def test_champ_manquant_refuse():
+    # sans « texte », diapo_generateur planterait plus tard : la réponse doit être redemandée
+    assert erreurs_forme({'forme': 'points_cles', 'titre': 'T', 'notes': '',
+                          'contenu': {'puces': [{'titre': 'a'}, {'titre': 'b', 'texte': 'x'}]}}, R, len)
+    assert erreurs_forme({'forme': 'texte_image', 'titre': 'T', 'notes': '', 'contenu': {'image': 3}}, R, len)
+    assert erreurs_forme({'forme': 'avant_apres', 'titre': 'T', 'notes': '', 'contenu': {
+        'avant': {'points': ['a', 'b']}, 'apres': {'titre': 'x', 'points': ['a', 'b']}}}, R, len)
+
+
+def test_contenu_mal_forme_refuse_sans_planter():
+    for contenu in ({'puces': ['a', 'b']}, {'avant': ['a'], 'apres': ['b']}, {'image': [3], 'texte': 't'},
+                    {'images': [[3], [3]]}, {'tableau': 2, 'categories': 0, 'valeurs': 1, 'rangees': [1, 2],
+                                             'forme': 'barres', 'chiffre': '45 %'}):
+        for forme in ('points_cles', 'avant_apres', 'texte_image', 'galerie', 'graphique'):
+            erreurs_forme({'forme': forme, 'titre': 'T', 'notes': '', 'contenu': contenu}, R, len)  # ne plante pas
+    assert erreurs_forme({'forme': 'points_cles', 'titre': 'T', 'notes': '', 'contenu': {'puces': ['a', 'b']}}, R, len)
+    assert erreurs_forme({'forme': 'graphique', 'titre': 'T', 'notes': '', 'contenu': {
+        'tableau': 2, 'categories': 0, 'valeurs': 1, 'rangees': [1, 2], 'forme': 'barres', 'chiffre': '45 %'}}, R, len)
+
+
+def test_milliers_ambigus_pas_de_graphique():
+    t = Bloc(9, 'tableau', 1, lignes=[['Année', 'Ventes'], ['2020', '1.250'], ['2021', '1.300']])
+    assert colonnes_nombres(t) == [0]  # « 1.250 » : mille deux cent cinquante ou 1,25 ? pas de graphique
+    t = Bloc(9, 'tableau', 1, lignes=[['Année', 'Ventes'], ['2020', '1 250'], ['2021', '12,5']])
+    assert colonnes_nombres(t) == [0, 1]
+
+
+def test_cellule_et_categorie_mesurees_avec_les_vrais_noms():
+    t = Bloc(2, 'tableau', 2, lignes=[['Client', 'Débit'], ['[ENTREPRISE-1]', '12']])
+    r = ressources(DocumentExtrait('docx', 2, [t], ['', '']), {2})
+    long = {'[ENTREPRISE-1]': 'Société Ivoirienne de Raffinage et Distribution'}
+    def mesure(x):
+        return len(x.replace('[ENTREPRISE-1]', long['[ENTREPRISE-1]']))
+    assert erreurs_forme({'forme': 'tableau', 'titre': 'T', 'notes': '',
+                          'contenu': {'tableau': 2, 'rangees': [1], 'colonnes': [0, 1]}}, r, mesure)
+    assert erreurs_forme({'forme': 'graphique', 'titre': 'T', 'notes': '', 'contenu': {
+        'tableau': 2, 'categories': 0, 'valeurs': 1, 'rangees': [1], 'forme': 'barres'}}, r, mesure)
+    assert erreurs_forme({'forme': 'graphique', 'titre': 'T', 'notes': '', 'contenu': {
+        'tableau': 2, 'categories': 0, 'valeurs': 1, 'rangees': [1], 'forme': 'barres'}}, r, len) == []
+
+
+def test_graphique_sans_forme_refuse_sans_planter():
+    assert erreurs_forme({'forme': 'graphique', 'titre': 'G', 'notes': '', 'contenu': {
+        'tableau': 2, 'categories': 0, 'valeurs': 1, 'rangees': [1, 2]}}, R, len)
