@@ -5,9 +5,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from extraction.modele import Bloc, DocumentExtrait
-from extraction.texte import RE_NUMERO, RE_NUMERO_PAGE, RE_SOMMAIRE, normaliser, recoller
+from extraction.refus import FichierRefuse
+from extraction.texte import RE_LEGENDE, RE_NUMERO, RE_NUMERO_PAGE, RE_SOMMAIRE, normaliser, recoller
+from extraction.verifier import PAGES_MAX
 
 MARGE_HAUT_BAS = 0.08
+IMAGE_MIN = 60          # pt : en dessous, c'est une icône
+IMAGE_PAGE_MAX = 0.90   # au-delà, l'image couvre la page (page scannée)
+PAGE_VIDE = 30          # caractères : en dessous, la page est « sans texte »
+PART_SCANNEE = 0.60
+TEXTE_MIN = 200
 
 
 @dataclass
@@ -28,6 +35,7 @@ class Element:
     page: int
     top: float
     type: str
+    bottom: float = 0
     texte: str = ''
     taille: float = 0
     niveau: int | None = None
@@ -172,8 +180,9 @@ def elements_texte(lignes: list[Ligne], corps: float) -> list[Element]:
                     and dernier.taille == l.taille and l.top - precedente.top < l.taille * 1.8
                     and not RE_NUMERO.match(l.texte)):
                 dernier.texte = recoller(dernier.texte, l.texte)  # titre sur deux lignes
+                dernier.bottom = l.bottom
             else:
-                elements.append(Element(l.page, l.top, 'titre', l.texte, l.taille, niveau(l), l.gras))
+                elements.append(Element(l.page, l.top, 'titre', l.bottom, l.texte, l.taille, niveau(l), l.gras))
         else:
             dernier = elements[-1] if elements else None
             continuer = (dernier is not None and dernier.type == 'paragraphe' and precedente is not None
@@ -184,8 +193,9 @@ def elements_texte(lignes: list[Ligne], corps: float) -> list[Element]:
                                   and (precedente.x1 - precedente.x0) < largeur_max[l.page] * 0.85))
             if continuer:
                 dernier.texte = recoller(dernier.texte, l.texte)
+                dernier.bottom = l.bottom
             else:
-                elements.append(Element(l.page, l.top, 'paragraphe', l.texte, l.taille, None, l.gras))
+                elements.append(Element(l.page, l.top, 'paragraphe', l.bottom, l.texte, l.taille, None, l.gras))
         precedente = l
     return elements
 
@@ -200,8 +210,9 @@ def _appliquer_signets(elements: list[Element], signets: list[tuple[str, int, in
 
 
 def en_blocs(elements: list[Element]) -> list[Bloc]:
+    ordre = sorted(elements, key=lambda e: (e.page, e.top))
     blocs = []
-    for e in sorted(elements, key=lambda e: (e.page, e.top)):
+    for e in ordre:
         b = Bloc(len(blocs) + 1, e.type, e.page, e.texte.strip(), gras=e.gras)
         if e.type == 'titre':
             b.niveau = e.niveau
@@ -210,21 +221,78 @@ def en_blocs(elements: list[Element]) -> list[Bloc]:
         if e.type == 'image':
             b.image = e.image
         blocs.append(b)
+    _lier_legendes(ordre, blocs)
     return blocs
+
+
+def _lier_legendes(ordre: list[Element], blocs: list[Bloc]) -> None:
+    """Un paragraphe « Figure 1 : ... » juste avant ou après un tableau ou une image de la même page devient sa légende."""
+    for i, (e, b) in enumerate(zip(ordre, blocs)):
+        if b.type != 'paragraphe' or not RE_LEGENDE.match(b.texte):
+            continue
+        voisins = []
+        for j in (i - 1, i + 1):
+            if 0 <= j < len(ordre) and blocs[j].type in ('tableau', 'image') and blocs[j].page == b.page:
+                o = ordre[j]
+                voisins.append((min(abs(e.top - o.bottom), abs(o.top - e.bottom)), blocs[j].id))
+        if voisins:
+            b.type, b.lie_a = 'legende', min(voisins)[1]
+
+
+def _cellules(tableau) -> list[list[str]]:
+    return [[' '.join((c or '').split()) for c in ligne] for ligne in tableau.extract()]
+
+
+def _images(page, numero: int, dossier_images: Path) -> list[Element]:
+    """Images d'au moins 60 x 60 pt, rendues en PNG à 150 dpi ; une image qui couvre la page est ignorée."""
+    surface_page = float(page.width) * float(page.height)
+    elements, n = [], 0
+    for im in sorted(page.images, key=lambda im: (im['top'], im['x0'])):
+        x0, top = max(float(im['x0']), 0), max(float(im['top']), 0)
+        x1, bottom = min(float(im['x1']), float(page.width)), min(float(im['bottom']), float(page.height))
+        w, h = x1 - x0, bottom - top
+        if w < IMAGE_MIN or h < IMAGE_MIN or w * h > surface_page * IMAGE_PAGE_MAX:
+            continue
+        n += 1
+        nom = f'p{numero:03d}_{n}.png'
+        dossier_images.mkdir(parents=True, exist_ok=True)
+        page.crop((x0, top, x1, bottom)).to_image(resolution=150).save(dossier_images / nom)
+        elements.append(Element(numero, top, 'image', bottom, image=nom))
+    return elements
 
 
 def extraire_pdf(chemin: Path, dossier_images: Path) -> DocumentExtrait:
     import pdfplumber
 
-    chemin = Path(chemin)
+    chemin, dossier_images = Path(chemin), Path(dossier_images)
     with pdfplumber.open(chemin) as pdf:
         pages = pdf.pages
+        if len(pages) > PAGES_MAX:
+            raise FichierRefuse('pages', n=len(pages))
         textes_pages = [(p.extract_text() or '') for p in pages]
-        lignes_par_page = [lignes_de_page(p, i + 1) for i, p in enumerate(pages)]
-        hauteurs = [float(p.height) for p in pages]
+        lignes_par_page, objets, hauteurs = [], [], []
+        for i, p in enumerate(pages, 1):
+            tableaux = p.find_tables()
+            lignes_par_page.append(lignes_de_page(p, i, exclure=[t.bbox for t in tableaux]))
+            for t in tableaux:
+                cellules = _cellules(t)
+                texte = ' '.join(c for ligne in cellules for c in ligne if c)
+                objets.append(Element(i, float(t.bbox[1]), 'tableau', float(t.bbox[3]), texte, lignes=cellules))
+            objets.extend(_images(p, i, dossier_images))
+            hauteurs.append(float(p.height))
     lignes_par_page = retirer_entetes(lignes_par_page, hauteurs)
+
+    caracteres = [sum(len(l.texte) for l in lp) for lp in lignes_par_page]
+    for o in objets:
+        if o.type == 'tableau':
+            caracteres[o.page - 1] += len(o.texte)
+    pages_sans_texte = [i + 1 for i, c in enumerate(caracteres) if c < PAGE_VIDE]
+    if pages and (len(pages_sans_texte) > PART_SCANNEE * len(pages)
+                  or (sum(caracteres) < TEXTE_MIN and pages_sans_texte)):
+        raise FichierRefuse('scanne')
+
     toutes = [l for lp in lignes_par_page for l in lp]
     corps = taille_du_corps(toutes)
     elements = elements_texte(toutes, corps)
     _appliquer_signets(elements, _signets(chemin))
-    return DocumentExtrait('pdf', len(textes_pages), en_blocs(elements), textes_pages, [])
+    return DocumentExtrait('pdf', len(textes_pages), en_blocs(elements + objets), textes_pages, pages_sans_texte)
