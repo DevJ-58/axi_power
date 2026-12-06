@@ -14,12 +14,18 @@ export class HorsLigne extends Error {
 /** Le code de commande n'existe pas ou plus (expiré, effacé). */
 export class CommandeIntrouvable extends Error {}
 
+// 502, 503, 504 : le relais (Vite en développement, Caddy en ligne) répond, mais FastAPI est arrêté.
+const SERVEUR_ARRETE = new Set([502, 503, 504])
+
 async function appeler(url, options) {
+  let reponse
   try {
-    return await fetch(url, options)
+    reponse = await fetch(url, options)
   } catch {
     throw new HorsLigne()
   }
+  if (SERVEUR_ARRETE.has(reponse.status)) throw new HorsLigne()
+  return reponse
 }
 
 async function erreurDe(reponse) {

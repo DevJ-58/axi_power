@@ -139,6 +139,27 @@ Installer (une fois) : `cd site` puis `npm install`.
 - `npm test` : les tests du site (Vitest).
 - `npm run build` : la version à mettre en ligne, dans `site/dist/`.
 
+### Essayer l'envoi d'un document en entier
+
+Il faut trois programmes ouverts en même temps, chacun dans son terminal, depuis la racine du projet :
+
+```powershell
+.venv\Scripts\python -m alembic upgrade head
+.venv\Scripts\python -m uvicorn serveur.api:creer_app --factory --port 8000
+.venv\Scripts\python -m serveur.travailleur
+npm --prefix site run dev
+```
+
+(La première ligne met la base à jour : une seule fois après chaque nouvelle migration.)
+Ouvre http://localhost:5173, clique sur « Envoyer mon document » et dépose un Word ou un PDF :
+l'API range le fichier, le travailleur le lit, et l'écran affiche ses pages et son prix au bout de
+quelques secondes. Un PDF scanné est refusé avec son message. Si l'API est arrêtée, l'écran dit
+« Pas de connexion avec le serveur » et propose de réessayer.
+
+Le code de la commande reste dans l'onglet (`sessionStorage`) : un rafraîchissement de la page
+reprend l'envoi au lieu de le perdre. Les fichiers envoyés sont rangés dans `donnees/` (ignoré par
+git) et supprimés au bout de 7 jours.
+
 ## Choix techniques
 
 - **Morph et les anciens PowerPoint** : chaque transition est écrite avec un repli

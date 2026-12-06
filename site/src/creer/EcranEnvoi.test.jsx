@@ -110,3 +110,11 @@ test('code inconnu ou expiré : retour au dépôt', async () => {
   expect(await screen.findByText('Dépose ton mémoire ici')).toBeInTheDocument()
   expect(sessionStorage.getItem('axi_commande')).toBeNull()
 })
+
+test('serveur arrêté derrière le relais (502) : message hors ligne', async () => {
+  sessionStorage.setItem('axi_commande', CODE)
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: false, status: 502, json: async () => { throw new SyntaxError('vide') } })))
+  ouvrir()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Pas de connexion avec le serveur. Vérifie ta connexion et réessaie.')
+  expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+})
