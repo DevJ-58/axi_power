@@ -11,7 +11,10 @@ import { BarreFiche, Fiche } from './Fiche.jsx'
 import { DIAPOS_MAX, DIAPOS_MIN, PALETTES, TEMPLATES, TYPES_DOCUMENT, recommandation } from './style.js'
 
 // Le premier groupe en erreur reçoit le focus.
-const IDS = { template: 'modeles', palette: 'palettes', nb_diapos: 'nb' }
+const IDS = { template: 'modeles', palette: 'palettes', nb_diapos: 'nb', consentement_ia: 'consentement' }
+// Texte validé par Bigflo : l'offre gratuite de Gemini peut se servir des textes envoyés.
+const ACCORD = "J'accepte que le texte de mon document soit envoyé à Google Gemini pour être analysé. Google peut s'en servir pour améliorer ses services. Mon nom, mon école, mon encadreur, mes e-mails et numéros de téléphone sont retirés avant l'envoi."
+const MESSAGE_ACCORD = "Coche la case pour lancer l'analyse."
 
 export default function EcranStyle() {
   const code = sessionStorage.getItem('axi_commande')
@@ -28,7 +31,7 @@ function Formulaire({ code }) {
     const b = lireStyle()
     const palette = PALETTES.some(p => p.id === b?.palette) ? b.palette : 'vert'
     const nbTouche = !!b?.nbTouche && b.nb >= DIAPOS_MIN && b.nb <= DIAPOS_MAX
-    return { template: 'seve', palette, nb: nbTouche ? b.nb : conseil, nbTouche }
+    return { template: 'seve', palette, nb: nbTouche ? b.nb : conseil, nbTouche, consentement: b?.consentement === true }
   })
   const [erreurs, setErreurs] = useState({})
   const [alerte, setAlerte] = useState('')
@@ -58,9 +61,14 @@ function Formulaire({ code }) {
   useEffect(() => { ecrireStyle(code, choix) }, [code, choix])
 
   async function lancer() {
+    if (!choix.consentement) {  // rien ne part vers l'IA sans l'accord de l'étudiant
+      setErreurs({ consentement_ia: MESSAGE_ACCORD }); return
+    }
     setEnvoi(true); setAlerte(''); setErreurs({})
     try {
-      await enregistrerStyle(code, { template: choix.template, palette: choix.palette, nb_diapos: choix.nb })
+      await enregistrerStyle(code, {
+        template: choix.template, palette: choix.palette, nb_diapos: choix.nb, consentement_ia: true,
+      })
       naviguer('/creer/analyse')
     } catch (e) {
       if (e instanceof ErreursChamps) {
@@ -127,6 +135,17 @@ function Formulaire({ code }) {
             </div>
             {erreur('nb_diapos')}
           </fieldset>
+
+          <div className={`accord${erreurs.consentement_ia ? ' faux' : ''}`}>
+            <label>
+              <input type="checkbox" id="consentement" checked={choix.consentement}
+                aria-invalid={erreurs.consentement_ia ? 'true' : undefined}
+                aria-describedby={erreurs.consentement_ia ? 'consentement-msg' : undefined}
+                onChange={e => changer({ consentement: e.target.checked })} />
+              <span>{ACCORD}</span>
+            </label>
+            {erreur('consentement_ia')}
+          </div>
 
           {alerte && <div className="alerte erreur" role="alert"><span className="ico">!</span><div>{alerte}</div></div>}
 

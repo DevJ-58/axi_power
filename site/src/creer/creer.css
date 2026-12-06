@@ -155,3 +155,9 @@ body.etat-hors-ligne .site-parcours .hors-ligne{display:block}
 .site-parcours .curseur{display:flex;align-items:center;gap:18px}
 .site-parcours .curseur input{flex:1;accent-color:var(--rouge)}
 .site-parcours .curseur output{font:400 46px/1 Anton,sans-serif;min-width:60px;text-align:right}
+.site-parcours .accord{margin:8px 0 4px}
+.site-parcours .accord label{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.5;cursor:pointer;max-width:70ch}
+.site-parcours .accord input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--rouge)}
+.site-parcours .accord.faux input{outline:2px solid var(--rouge);outline-offset:2px}
+.site-parcours .accord.faux .indic,.site-parcours .groupe.faux .indic{color:#9B0E18}
+.site-parcours .accord .indic{margin-left:32px}
