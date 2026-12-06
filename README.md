@@ -185,6 +185,21 @@ l'école (facultatif, PNG ou JPEG de 2 Mo au maximum).
 Ces colonnes viennent de la migration `0003_informations` (thème, durée, nom de l'étudiant, école,
 encadreur) : lancer `.venv\Scripts\python -m alembic upgrade head` une fois avant d'essayer.
 
+### L'écran 3 « Choisis ton style »
+
+L'étudiant choisit le template, la palette et le nombre de diapos, puis clique sur « Lancer
+l'analyse ». Le moteur d'analyse n'existe pas encore : les choix sont enregistrés et l'écran suivant
+affiche « Analyse » en construction.
+
+- **Template :** Sève seulement. Monolithe et Orbite sont affichés grisés, « Bientôt ».
+- **Palettes :** Rouge, Vert (par défaut) et Bleu, couleurs de la maquette. Le site n'envoie que le
+  nom ; les couleurs sont dans `serveur/style.py` (`PALETTES`), où le générateur les lira.
+- **Nombre de diapos :** de 8 à 30. Le curseur suit la durée choisie à l'écran 2 (10 min → 14,
+  15 → 20, 20 → 25, 30 → 30, règle provisoire dans `site/src/creer/style.js`) tant que
+  l'étudiant n'y touche pas.
+- Route : `PUT /api/commandes/{code}/style`, en JSON. Il faut que les informations de l'écran 2
+  soient déjà enregistrées. Migration `0004_style` (colonnes `template`, `palette`, `nb_diapos`).
+
 ## Choix techniques
 
 - **Morph et les anciens PowerPoint** : chaque transition est écrite avec un repli
