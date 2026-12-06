@@ -1,0 +1,71 @@
+"""Écran 3 « Choisis ton style » : template, palette et nombre de diapos."""
+from sqlalchemy.orm import Session
+
+from serveur.informations import verifier_ouverte
+from serveur.modeles import Commande
+
+# Couleurs de la maquette (parcours, écran style). Le navigateur n'envoie que le nom ;
+# le générateur lira ces couleurs (fond, principal, fonce) dans la base.
+PALETTES = {
+    'rouge': {'fond': '#FFFFFF', 'principal': '#C8121F', 'fonce': '#141010'},
+    'vert': {'fond': '#FFFFFF', 'principal': '#0A9D52', 'fonce': '#06331D'},
+    'bleu': {'fond': '#FFFFFF', 'principal': '#2F4BD8', 'fonce': '#0E1630'},
+}
+TEMPLATES = ('seve', 'monolithe', 'orbite')
+TEMPLATES_PRETS = ('seve',)  # Monolithe et Orbite ne sont pas encore construits
+DIAPOS_MIN, DIAPOS_MAX = 8, 30
+MESSAGES_STYLE = {
+    'template': 'Choisis un template.',
+    'template_bientot': 'Ce template arrive bientôt.',
+    'palette': 'Choisis une palette.',
+    'nb_diapos': f'Choisis entre {DIAPOS_MIN} et {DIAPOS_MAX} diapos.',
+    'corps': 'Choisis ton template, ta palette et ton nombre de diapos.',
+}
+MESSAGE_SANS_INFOS = "Remplis d'abord tes informations. Reviens à l'étape 2."
+
+
+class InfosManquantes(Exception):
+    message = MESSAGE_SANS_INFOS
+
+
+def _entier(valeur) -> int | None:
+    """Un entier, ou un texte qui n'est fait que de chiffres. Jamais un booléen ni un décimal."""
+    if isinstance(valeur, bool):
+        return None
+    if isinstance(valeur, int):
+        return valeur
+    if isinstance(valeur, str) and valeur.strip().isascii() and valeur.strip().isdigit():
+        return int(valeur.strip())
+    return None
+
+
+def verifier_style(corps: object) -> tuple[dict, dict[str, str]]:
+    """Renvoie (valeurs propres, erreurs par champ). Rien n'est enregistré ici."""
+    if not isinstance(corps, dict):
+        return {}, {'corps': MESSAGES_STYLE['corps']}
+    erreurs = {}
+    template = corps.get('template')
+    if template not in TEMPLATES:
+        erreurs['template'] = MESSAGES_STYLE['template']
+    elif template not in TEMPLATES_PRETS:
+        erreurs['template'] = MESSAGES_STYLE['template_bientot']
+    palette = corps.get('palette')
+    if palette not in PALETTES:
+        erreurs['palette'] = MESSAGES_STYLE['palette']
+    nb = _entier(corps.get('nb_diapos'))
+    if nb is None or not DIAPOS_MIN <= nb <= DIAPOS_MAX:
+        erreurs['nb_diapos'] = MESSAGES_STYLE['nb_diapos']
+    return {'template': template, 'palette': palette, 'nb_diapos': nb}, erreurs
+
+
+def verifier_prete_pour_style(commande: Commande) -> None:
+    """Commande ouverte (mêmes règles que l'écran 2), et informations déjà enregistrées."""
+    verifier_ouverte(commande)
+    if commande.whatsapp is None:
+        raise InfosManquantes()
+
+
+def enregistrer_style(session: Session, commande: Commande, propres: dict) -> None:
+    verifier_prete_pour_style(commande)
+    for nom, valeur in propres.items():
+        setattr(commande, nom, valeur)

@@ -19,6 +19,7 @@ from serveur.informations import (LOGO_MAX, MESSAGES_CHAMPS, CommandeFermee, Log
                                   enregistrer_informations, preparer_logo, verifier_informations,
                                   verifier_ouverte)
 from serveur.modeles import Commande, Journal, Tarif
+from serveur.style import InfosManquantes, enregistrer_style, verifier_prete_pour_style, verifier_style
 
 MARGE_MULTIPART = 64 * 1024  # en-têtes du formulaire autour du fichier
 ROUTE_INFOS = re.compile(r'^/api/commandes/[^/]+/informations$')
@@ -42,6 +43,14 @@ def _longueur(request: Request) -> int:
         return int(request.headers.get('content-length', '0'))
     except ValueError:
         return 0
+
+
+async def _corps_json(request: Request) -> object:
+    """Le corps JSON lu à part : un corps illisible devient None, refusé ensuite champ par champ."""
+    try:
+        return await request.json()
+    except ValueError:
+        return None
 
 
 def _refus(e: FichierRefuse) -> JSONResponse:
@@ -156,6 +165,23 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
             session.add(Journal(niveau='erreur', action='logo_non_range', detail={'code': code, 'erreur': str(e)}))
             session.commit()
         return {'enregistre': True, 'logo': a_un_logo(session, commande)}
+
+    @app.put('/api/commandes/{code}/style')
+    def style(code: str, corps: object = Depends(_corps_json), session: Session = Depends(_session)):
+        commande = session.scalar(select(Commande).where(Commande.code == code).with_for_update())
+        if commande is None:
+            return JSONResponse(INTROUVABLE, status_code=404)
+        propres, erreurs = verifier_style(corps)
+        try:
+            if erreurs:  # comme à l'écran 2 : une commande fermée passe avant les erreurs de champs
+                verifier_prete_pour_style(commande)
+                return JSONResponse({'erreurs': erreurs}, status_code=422)
+            enregistrer_style(session, commande, propres)
+        except (CommandeFermee, InfosManquantes) as e:
+            session.rollback()
+            return JSONResponse({'message': e.message}, status_code=409)
+        session.commit()
+        return {'enregistre': True}
 
     @app.get('/api/commandes/{code}/envoi')
     def envoi(code: str, session: Session = Depends(_session)):
