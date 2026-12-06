@@ -4,47 +4,86 @@ from moteur.anonymisation import anonymiser, reinjecter
 CONNUS = {'etudiant': 'Awa Koné', 'ecole': 'INP-HB', 'encadreur': 'Dr Yao', 'telephone': '+2250700000000'}
 
 
+def anon(texte, connus=CONNUS):
+    return anonymiser(texte, connus)[0]
+
+
 def test_valeurs_connues_retirees():
     texte = 'Mémoire de Awa Koné, INP-HB, encadré par Dr Yao.'
-    assert anonymiser(texte, CONNUS) == 'Mémoire de [ÉTUDIANT], [ÉCOLE], encadré par [ENCADREUR].'
+    assert anon(texte) == 'Mémoire de [ÉTUDIANT-1], [ÉCOLE-1], encadré par [ENCADREUR-1].'
 
 
 def test_casse_et_accents():
-    assert anonymiser('Rédigé par AWA KONE.', CONNUS) == 'Rédigé par [ÉTUDIANT].'
-    assert anonymiser('rédigé par awa koné', CONNUS) == 'rédigé par [ÉTUDIANT]'
-    assert anonymiser("École : inp-hb", CONNUS) == 'École : [ÉCOLE]'
+    assert anon('Rédigé par AWA KONE.') == 'Rédigé par [ÉTUDIANT-1].'
+    assert anon('rédigé par awa koné') == 'rédigé par [ÉTUDIANT-1]'
+    assert anon("École : inp-hb") == 'École : [ÉCOLE-1]'
 
 
 def test_prenom_ou_nom_seul():
-    assert anonymiser('Koné a mesuré le débit.', CONNUS) == '[ÉTUDIANT] a mesuré le débit.'
-    assert anonymiser('Merci à Awa.', CONNUS) == 'Merci à [ÉTUDIANT].'
-    assert anonymiser("Selon Yao, l'eau manque.", CONNUS) == "Selon [ENCADREUR], l'eau manque."
+    assert anon('Koné a mesuré le débit.') == '[ÉTUDIANT-1] a mesuré le débit.'
+    assert anon('Merci à Awa.') == 'Merci à [ÉTUDIANT-1].'
+    assert anon("Selon Yao, l'eau manque.") == "Selon [ENCADREUR-1], l'eau manque."
 
 
 def test_mots_courts_et_mots_entiers():
     connus = {'etudiant': 'Al Bé', 'ecole': None, 'encadreur': None, 'telephone': None}
-    assert anonymiser('Albert et Bébé, Al et Bé.', connus) == 'Albert et Bébé, Al et Bé.'
-    assert anonymiser('Al Bé a écrit.', connus) == '[ÉTUDIANT] a écrit.'  # le nom complet, lui, est retiré
-    assert anonymiser('La famille Konéba.', CONNUS) == 'La famille Konéba.'
+    assert anon('Albert et Bébé, Al et Bé.', connus) == 'Albert et Bébé, Al et Bé.'
+    assert anon('Al Bé a écrit.', connus) == '[ÉTUDIANT-1] a écrit.'  # le nom complet, lui, est retiré
+    assert anon('La famille Konéba.') == 'La famille Konéba.'
+
+
+def test_apostrophes_et_tirets():
+    connus = {'etudiant': "Aya N'Guessan", 'ecole': None, 'encadreur': 'Kouassi-Yao Ehui', 'telephone': None}
+    texte = ("Mémoire d’Aya N’Guessan (NGUESSAN Aya, Aya N'GUESSAN). Encadreur : Kouassi Yao Ehui, "
+             "M. Kouassi–Yao, ou Kouassi seul.")
+    resultat = anon(texte, connus)
+    for reste in ('Guessan', 'GUESSAN', 'Aya', 'Kouassi', 'Ehui'):
+        assert reste not in resultat, (reste, resultat)
+    assert resultat.startswith('Mémoire d’[ÉTUDIANT-')
+
+
+def test_titres_et_particules_jamais_seuls():
+    connus = {'etudiant': 'Jean de la Fontaine', 'ecole': None, 'encadreur': 'Pr. Kouamé', 'telephone': None}
+    texte = 'Le Pr. Diallo et le Pr. Kouamé ; la thèse de la ville, du Professeur Kouamé.'
+    assert anon(texte, connus) == ('Le Pr. Diallo et le [ENCADREUR-1] ; la thèse de la ville, '
+                                   'du Professeur [ENCADREUR-2].')
+
+
+def test_reinjection_garde_la_forme_exacte():
+    texte = 'Awa Koné cite Koné (2018) et remercie AWA.'
+    anonyme, table = anonymiser(texte, CONNUS)
+    assert 'Koné' not in anonyme and 'AWA' not in anonyme
+    assert reinjecter(anonyme, table) == texte
+    assert reinjecter('Selon [ÉTUDIANT]', table) == 'Selon Awa Koné'  # repère sans numéro : valeur complète
 
 
 def test_emails_et_telephones():
     texte = ('Écrire à a.b@x.ci ou au +225 07 00 00 00 00, au 07 00 00 00 00, au 0700000000 '
-             'ou au 05.11.22.33.44. En 2024, 34 pages et 1 250 000 FCFA.')
+             'ou au 05.11.22.33.44, bureau 27 22 44 55 66. En 2024, 34 pages et 1 250 000 FCFA.')
     attendu = ('Écrire à [E-MAIL] ou au [TÉLÉPHONE], au [TÉLÉPHONE], au [TÉLÉPHONE] '
-               'ou au [TÉLÉPHONE]. En 2024, 34 pages et 1 250 000 FCFA.')
-    assert anonymiser(texte, CONNUS) == attendu
+               'ou au [TÉLÉPHONE], bureau [TÉLÉPHONE]. En 2024, 34 pages et 1 250 000 FCFA.')
+    assert anon(texte) == attendu
+
+
+def test_numero_connu_meme_mal_groupe():
+    connus = {'etudiant': None, 'ecole': None, 'encadreur': None, 'telephone': '+2250758123456'}
+    for ecrit in ('07 581 234 56', '+225 0758-123-456', '00225 07 58 12 34 56', '075 812 3456'):
+        assert anon(f'Appeler le {ecrit} demain.', connus) == 'Appeler le [TÉLÉPHONE] demain.', ecrit
+    # un tableau de mesures n'est pas pris pour un numéro
+    assert anon('Débits : 27 3 14 22 9 10 15 2.', CONNUS) == 'Débits : 27 3 14 22 9 10 15 2.'
 
 
 def test_reinjecter():
-    valeur = {'titre': 'Soutenance de [ÉTUDIANT]', 'meta': {'ecole': '[ÉCOLE]', 'contact': '[E-MAIL]'},
-              'puces': ['[ENCADREUR] a validé', '[TÉLÉPHONE]'], 'pages': 34, 'ok': True, 'rien': None}
-    assert reinjecter(valeur, CONNUS) == {
+    _, table = anonymiser('Awa Koné, INP-HB, Dr Yao', CONNUS)
+    valeur = {'titre': 'Soutenance de [ÉTUDIANT-1]', 'meta': {'ecole': '[ÉCOLE-1]', 'contact': '[E-MAIL]'},
+              'puces': ['[ENCADREUR-1] a validé', '[TÉLÉPHONE]'], 'pages': 34, 'ok': True, 'rien': None}
+    assert reinjecter(valeur, table) == {
         'titre': 'Soutenance de Awa Koné', 'meta': {'ecole': 'INP-HB', 'contact': '[E-MAIL]'},
         'puces': ['Dr Yao a validé', '[TÉLÉPHONE]'], 'pages': 34, 'ok': True, 'rien': None}
 
 
 def test_connus_vides():
     connus = {'etudiant': None, 'ecole': '', 'encadreur': '  ', 'telephone': None}
-    assert anonymiser('Texte sans rien de connu.', connus) == 'Texte sans rien de connu.'
-    assert reinjecter('[ÉCOLE]', connus) == '[ÉCOLE]'
+    texte, table = anonymiser('Texte sans rien de connu.', connus)
+    assert texte == 'Texte sans rien de connu.'
+    assert reinjecter('[ÉCOLE]', table) == '[ÉCOLE]'

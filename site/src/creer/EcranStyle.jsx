@@ -31,7 +31,7 @@ function Formulaire({ code }) {
     const b = lireStyle()
     const palette = PALETTES.some(p => p.id === b?.palette) ? b.palette : 'vert'
     const nbTouche = !!b?.nbTouche && b.nb >= DIAPOS_MIN && b.nb <= DIAPOS_MAX
-    return { template: 'seve', palette, nb: nbTouche ? b.nb : conseil, nbTouche, consentement: b?.consentement === true }
+    return { template: 'seve', palette, nb: nbTouche ? b.nb : conseil, nbTouche, consentement: b?.code === code && b.consentement === true }
   })
   const [erreurs, setErreurs] = useState({})
   const [alerte, setAlerte] = useState('')

@@ -93,6 +93,7 @@ TACHES: dict[str, Callable[[Session, Tache], None]] = {'nettoyer': nettoyer, 'li
 
 
 REPORTS_QUOTA = (15, 30, 60)  # minutes : 15, puis 30, puis 60 au plus
+REPORTS_ALERTE = 6  # à partir du 6e report (environ 4 heures d'attente), le journal le note en erreur
 
 
 def _quitter_la_file(session: Session, tache: Tache) -> None:
@@ -114,7 +115,9 @@ def reporter_pour_quota(session: Session, tache: Tache) -> None:
         commande = session.get(Commande, tache.commande_id)
         if commande is not None and commande.en_file_depuis is None:
             commande.en_file_depuis = datetime.now(UTC)
-    session.add(Journal(niveau='info', action='ia_quota', detail={'tache': tache.id, 'report': reports}))
+    long = reports >= REPORTS_ALERTE
+    session.add(Journal(niveau='erreur' if long else 'info', action='ia_quota_long' if long else 'ia_quota',
+                        detail={'tache': tache.id, 'report': reports}))
     session.flush()
 
 
@@ -184,11 +187,22 @@ def tour(fabrique) -> bool:
         return False
 
 
+def verifier_ia(reglages):
+    """Au démarrage : une clé manquante arrête tout de suite, avec un message clair."""
+    from moteur.ia import creer_fournisseur
+    try:
+        return creer_fournisseur(reglages)
+    except ValueError as e:
+        raise SystemExit(f'Travailleur non démarré : {e}') from None
+
+
 def boucle(intervalle_vide: float = 2.0) -> None:
     from serveur.base import creer_moteur, fabrique_sessions
     from serveur.reglages import charger_reglages
 
-    fabrique = fabrique_sessions(creer_moteur(charger_reglages().database_url))
+    reglages = charger_reglages()
+    verifier_ia(reglages)
+    fabrique = fabrique_sessions(creer_moteur(reglages.database_url))
     with fabrique() as session:
         reprendre_taches_bloquees(session, delai=timedelta(0))  # un seul travailleur au démarrage
         if not _nettoyage_prevu(session):

@@ -132,3 +132,17 @@ def test_creer_fournisseur():
         creer_fournisseur(SimpleNamespace(ia_fournisseur='gemini', gemini_api_key=' ', ia_modele='m'))
     with pytest.raises(ValueError, match='IA_FOURNISSEUR'):
         creer_fournisseur(SimpleNamespace(ia_fournisseur='autre', gemini_api_key='', ia_modele='m'))
+
+
+def test_gemini_delai_et_nouveaux_essais(monkeypatch):
+    from google import genai
+
+    from moteur.gemini import Gemini
+    recu = {}
+    monkeypatch.setattr(genai, 'Client', lambda **kw: recu.update(kw) or object())
+    Gemini('cle-factice', 'm')
+    options = recu['http_options']
+    assert recu['api_key'] == 'cle-factice'
+    assert options.timeout == 120_000  # millisecondes : un appel bloqué ne fige pas le travailleur
+    assert options.retry_options.attempts == 4
+    assert set(options.retry_options.http_status_codes) == {408, 429, 500, 502, 503, 504}

@@ -111,3 +111,28 @@ def test_reglages_ia_lus(monkeypatch, valeur):
     from serveur.reglages import Reglages
     monkeypatch.setenv('IA_FOURNISSEUR', valeur)
     assert Reglages(_env_file=None, database_url='postgresql://x/y').ia_fournisseur == valeur
+
+
+def test_quota_long_alerte_sans_echouer(session_test, monkeypatch):
+    from serveur.travailleur import REPORTS_ALERTE
+    monkeypatch.setitem(TACHES, 'ia', lambda s, t: (_ for _ in ()).throw(QuotaAtteint('quota')))
+    tache = ajouter_tache(session_test, 'ia')
+    session_test.commit()
+    for _ in range(REPORTS_ALERTE + 1):
+        executer_une(session_test)
+        relancer_maintenant(session_test, tache)
+    session_test.refresh(tache)
+    assert tache.etat == EtatTache.attente and REPORTS_ALERTE == 6
+    alertes = session_test.scalars(select(Journal).where(Journal.action == 'ia_quota_long')).all()
+    assert [a.detail['report'] for a in alertes] == [6, 7] and {a.niveau for a in alertes} == {'erreur'}
+
+
+def test_demarrage_refuse_sans_cle():
+    from types import SimpleNamespace
+
+    from serveur.travailleur import verifier_ia
+    with pytest.raises(SystemExit, match='GEMINI_API_KEY manquante'):
+        verifier_ia(SimpleNamespace(ia_fournisseur='gemini', gemini_api_key='', ia_modele='m'))
+    with pytest.raises(SystemExit, match='IA_FOURNISSEUR inconnu'):
+        verifier_ia(SimpleNamespace(ia_fournisseur='autre', gemini_api_key='', ia_modele='m'))
+    assert verifier_ia(SimpleNamespace(ia_fournisseur='simule', gemini_api_key='', ia_modele='m')).modele == 'simule'

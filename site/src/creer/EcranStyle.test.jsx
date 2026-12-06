@@ -198,3 +198,11 @@ test('case reprise après rafraîchissement', async () => {
   await screen.findByText('34')
   expect(caseIA()).toBeChecked()
 })
+
+test('case cochée pour une autre commande : pas reprise', async () => {
+  sessionStorage.setItem('axi_style', JSON.stringify({ code: 'AXI-1111-2222-3333', consentement: true }))
+  serveur()
+  ouvrir()
+  await screen.findByText('34')
+  expect(caseIA()).not.toBeChecked()
+})

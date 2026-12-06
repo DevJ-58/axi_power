@@ -18,7 +18,7 @@ s'en serviront ; tout se teste sans clé grâce à une IA simulée.
 - SDK : paquet `google-genai`, `from google import genai`, `client.models.generate_content(model=…,
   contents=…, config=types.GenerateContentConfig(system_instruction=…, response_mime_type=
   'application/json', response_json_schema=…))`, réponse `response.text` / `response.parsed`.
-  Le SDK retente seul les erreurs passagères (429, 5xx) jusqu'à 4 fois.
+  Le SDK est réglé pour retenter les erreurs passagères (408, 429, 5xx) jusqu'à 4 fois, avec un délai maximum de 2 minutes par appel (sans réglage, il ne retente rien).
 - Modèle par défaut : `gemini-3.1-flash-lite` (stable, niveau gratuit). Quota gratuit annoncé :
   environ 5 000 requêtes par mois partagées entre les modèles Gemini 3+.
 - **À vérifier dans le code du paquet installé avant usage :** les classes d'erreur
