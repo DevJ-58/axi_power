@@ -15,3 +15,4 @@ pypdf>=5.0
 pdfplumber>=0.11
 reportlab>=4.2  # tests seulement : fabrique des PDF de test
 python-multipart>=0.0.9
+google-genai>=3.7  # IA (Gemini) ; licence Apache 2.0
