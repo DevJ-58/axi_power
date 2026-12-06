@@ -15,6 +15,7 @@ cache/
 
 # Documents d'étudiants et vidéos de tiers : jamais dans le dépôt
 documents_etudiants/
+donnees/
 *.docx
 *.pdf
 *.mp4
