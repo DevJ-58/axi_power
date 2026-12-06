@@ -1,14 +1,21 @@
 """L'API d'axi_power. Lancer : python -m uvicorn serveur.api:creer_app --factory --reload"""
+import math
 from collections.abc import Iterator
+from pathlib import Path
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, File, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from extraction.refus import FichierRefuse
+from extraction.verifier import TAILLE_MAX
+from serveur.envois import MIO, enregistrer_envoi, etat_envoi
 from serveur.modeles import Tarif
+
+MARGE_MULTIPART = 64 * 1024  # en-têtes du formulaire autour du fichier
 
 
 class TarifSortie(BaseModel):
@@ -22,14 +29,35 @@ def _session(request: Request) -> Iterator[Session]:
         yield session
 
 
-def creer_app(fabrique: sessionmaker | None = None) -> FastAPI:
-    if fabrique is None:
-        from serveur.base import creer_moteur, fabrique_sessions
+def _refus(e: FichierRefuse) -> JSONResponse:
+    return JSONResponse({'raison': e.raison, 'message': e.message}, status_code=413 if e.raison == 'taille' else 422)
+
+
+def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None) -> FastAPI:
+    if fabrique is None or dossier is None:
         from serveur.reglages import charger_reglages
-        fabrique = fabrique_sessions(creer_moteur(charger_reglages().database_url))
+        reglages = charger_reglages()
+        if fabrique is None:
+            from serveur.base import creer_moteur, fabrique_sessions
+            fabrique = fabrique_sessions(creer_moteur(reglages.database_url))
+        if dossier is None:
+            dossier = reglages.dossier_donnees
 
     app = FastAPI(title='axi_power', version='0.1.0')
     app.state.fabrique = fabrique
+    app.state.dossier = Path(dossier).resolve()
+
+    @app.middleware('http')
+    async def taille_annoncee(request: Request, suite):
+        """Un envoi annoncé trop gros est refusé avant d'être reçu : il ne remplit ni le disque ni la mémoire."""
+        if request.method == 'POST' and request.url.path == '/api/commandes':
+            try:
+                longueur = int(request.headers.get('content-length', '0'))
+            except ValueError:
+                longueur = 0
+            if longueur > TAILLE_MAX + MARGE_MULTIPART:
+                return _refus(FichierRefuse('taille', mo=math.ceil(longueur / MIO)))
+        return await suite(request)
 
     @app.get('/api/sante')
     def sante(session: Session = Depends(_session)):
@@ -42,5 +70,27 @@ def creer_app(fabrique: sessionmaker | None = None) -> FastAPI:
     @app.get('/api/tarifs', response_model=list[TarifSortie])
     def tarifs(session: Session = Depends(_session)):
         return session.scalars(select(Tarif).order_by(Tarif.pages_min)).all()
+
+    @app.post('/api/commandes', status_code=201)
+    def creer_commande(request: Request, fichier: UploadFile = File(...), session: Session = Depends(_session)):
+        try:
+            longueur = int(request.headers.get('content-length', '0'))
+        except ValueError:
+            longueur = 0
+        try:
+            commande = enregistrer_envoi(session, request.app.state.dossier, fichier.filename, fichier.file,
+                                         taille_annoncee=longueur or None)
+        except FichierRefuse as e:
+            session.rollback()
+            return _refus(e)
+        session.commit()
+        return {'code': commande.code}
+
+    @app.get('/api/commandes/{code}/envoi')
+    def envoi(code: str, session: Session = Depends(_session)):
+        etat = etat_envoi(session, code)
+        if etat is None:
+            return JSONResponse({'message': 'Commande introuvable.'}, status_code=404)
+        return etat
 
     return app
