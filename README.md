@@ -96,6 +96,36 @@ documentation automatique http://localhost:8000/docs.
 touchent jamais aux tables de `public`. Pour tout effacer ensuite, dans l'éditeur SQL de Supabase :
 `DROP SCHEMA tests CASCADE;`
 
+## Extraction (lire le document de l'étudiant)
+
+Le dossier `extraction/` lit un Word (.docx) ou un PDF, sans IA : il ne fait que relever ce qui
+est écrit, avec la page de chaque élément.
+
+```powershell
+.venv\Scripts\python -m extraction documents_etudiants\memoire.docx --type memoire --json sortie\memoire.json --images sortie\images
+```
+
+`--type` vaut `memoire`, `stage`, `expose` ou `projet`. La commande affiche les titres avec leur
+page, les grandes parties reconnues, les parties manquantes par rapport au plan attendu, et peut
+écrire le tout en JSON. Les vrais documents vont dans `documents_etudiants/`, ignoré par git.
+
+**Refus** (code de sortie 2, avec un message pour l'étudiant) : ni Word ni PDF, ancien .doc,
+plus de 25 Mo, plus de 200 pages, PDF protégé, Word à macros, fichier abîmé, PDF fait de
+photos de pages (on ne lit pas un texte qu'il faudrait deviner).
+
+**Les choix, en une phrase chacun :**
+- **Vérifier avant de lire** (`verifier.py`) : on regarde les premiers octets du fichier, pas son
+  extension, pour qu'un fichier renommé ne passe pas.
+- **PDF** (`pdf.py`, pdfplumber) : la taille et la graisse des lettres disent ce qui est un titre ;
+  les en-têtes et pieds répétés sur les pages sont retirés.
+- **Word** (`docx.py`, python-docx) : les styles « Titre 1, 2… » donnent les titres ; Word ne
+  connaît pas ses pages, donc on le convertit en PDF (`conversion.py` : LibreOffice, sinon Word
+  sur ce PC) et on retrouve chaque paragraphe dans la bonne page.
+- **Parties** (`structure.py`) : on reconnaît Introduction, Méthodologie, Résultats… par des
+  mots-clés en français et en anglais ; remerciements, sommaire, bibliographie et annexes sont
+  gardés mais ne comptent pas dans la présentation.
+- **Pas de PyMuPDF** : sa licence (AGPL) obligerait à publier le code du service.
+
 ## Choix techniques
 
 - **Morph et les anciens PowerPoint** : chaque transition est écrite avec un repli
