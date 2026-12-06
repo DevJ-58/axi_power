@@ -1,6 +1,7 @@
 """Écran 2 « Toi et ta soutenance » : vérification des champs, puis enregistrement (avec le logo)."""
 import io
 import re
+import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -83,7 +84,8 @@ def verifier_informations(champs: dict[str, str | None]) -> tuple[dict, dict[str
 
 # ── enregistrement et logo ──
 LOGO_MAX = 2 * 1024 * 1024
-PIXELS_LOGO_MAX = 25_000_000
+PIXELS_LOGO_MAX = 16_000_000
+COTE_LOGO_MAX = 1200  # en pixels : assez pour une couverture, et le PNG reste léger
 MESSAGES_FERMEE = {
     'pas_prete': "Ton document n'est pas encore prêt. Reviens à l'étape 1.",
     'analyse': 'Ton analyse a commencé : tes informations ne peuvent plus changer.',
@@ -109,11 +111,12 @@ def preparer_logo(octets: bytes) -> bytes:
     if len(octets) > LOGO_MAX:
         raise LogoRefuse()
     try:
-        with Image.open(io.BytesIO(octets)) as image:  # lit l'en-tête seulement : pas encore de pixels
+        with Image.open(io.BytesIO(octets), formats=('PNG', 'JPEG')) as image:  # lit l'en-tête seulement : pas encore de pixels
             if image.format not in ('PNG', 'JPEG') or image.width * image.height > PIXELS_LOGO_MAX:
                 raise LogoRefuse()
             image.load()
             propre = image if image.mode in ('RGB', 'RGBA', 'L', 'LA') else image.convert('RGBA')
+            propre.thumbnail((COTE_LOGO_MAX, COTE_LOGO_MAX))  # réduit sans déformer, n'agrandit jamais
             sortie = io.BytesIO()
             propre.save(sortie, 'PNG')
             return sortie.getvalue()
@@ -137,7 +140,7 @@ def verifier_ouverte(commande: Commande) -> None:
 class Finition:
     """Ce qu'il reste à faire sur le disque : après le commit (valider) ou s'il échoue (annuler).
     Ainsi, une panne de la base ne laisse ni logo sans ligne, ni ligne sans logo."""
-    nouveau: Path | None = None    # logo écrit à côté, en attente
+    nouveau: Path | None = None    # logo écrit à côté sous un nom unique, en attente
     final: Path | None = None      # logo.png
     effacer: bool = False          # retrait du logo
 
@@ -164,7 +167,7 @@ def enregistrer_informations(session: Session, dossier: Path, commande: Commande
         Fichier.commande_id == commande.id, Fichier.role == 'logo', Fichier.supprime_le.is_(None)))
     if logo is not None:
         repertoire.mkdir(parents=True, exist_ok=True)
-        nouveau = repertoire / 'logo.nouveau'
+        nouveau = repertoire / f'logo.{secrets.token_hex(6)}.nouveau'  # deux envois ne se mélangent pas
         nouveau.write_bytes(logo)
         if ligne is None:
             session.add(Fichier(commande_id=commande.id, role='logo', chemin=str(final),
@@ -173,11 +176,12 @@ def enregistrer_informations(session: Session, dossier: Path, commande: Commande
             ligne.supprimer_le = commande.expiration
         return Finition(nouveau=nouveau, final=final)
     if retirer_logo and ligne is not None:
-        session.delete(ligne)
+        ligne.supprimer_le = datetime.now(UTC)  # ligne échue : si l'effacement rate, le nettoyage le refera
         return Finition(final=final, effacer=True)
     return Finition()
 
 
 def a_un_logo(session: Session, commande: Commande) -> bool:
     return session.scalar(select(Fichier.id).where(
-        Fichier.commande_id == commande.id, Fichier.role == 'logo', Fichier.supprime_le.is_(None))) is not None
+        Fichier.commande_id == commande.id, Fichier.role == 'logo', Fichier.supprime_le.is_(None),
+        Fichier.supprimer_le > datetime.now(UTC))) is not None

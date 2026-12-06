@@ -18,11 +18,12 @@ from serveur.envois import MIO, effacer_envoi, enregistrer_envoi, etat_envoi
 from serveur.informations import (LOGO_MAX, MESSAGES_CHAMPS, CommandeFermee, LogoRefuse, a_un_logo,
                                   enregistrer_informations, preparer_logo, verifier_informations,
                                   verifier_ouverte)
-from serveur.modeles import Commande, Tarif
+from serveur.modeles import Commande, Journal, Tarif
 
 MARGE_MULTIPART = 64 * 1024  # en-têtes du formulaire autour du fichier
 ROUTE_INFOS = re.compile(r'^/api/commandes/[^/]+/informations$')
 INTROUVABLE = {'message': 'Commande introuvable.'}
+SANS_TAILLE = "Envoi refusé : sa taille doit être annoncée. Réessaie depuis le site."
 
 
 class TarifSortie(BaseModel):
@@ -64,6 +65,10 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
     @app.middleware('http')
     async def taille_annoncee(request: Request, suite):
         """Un envoi annoncé trop gros est refusé avant d'être reçu : il ne remplit ni le disque ni la mémoire."""
+        envoi = (request.method == 'POST' and request.url.path == '/api/commandes') or             (request.method == 'PUT' and ROUTE_INFOS.match(request.url.path))
+        if envoi and ('content-length' not in request.headers or 'transfer-encoding' in request.headers):
+            # sans taille annoncée, l'envoi serait reçu en entier avant tout refus ; un navigateur l'annonce toujours
+            return JSONResponse({'message': SANS_TAILLE}, status_code=411)
         if request.method == 'POST' and request.url.path == '/api/commandes':
             try:
                 longueur = int(request.headers.get('content-length', '0'))
@@ -116,7 +121,8 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
                      ecole: str | None = Form(None), encadreur: str | None = Form(None),
                      retirer_logo: bool = Form(False), logo: UploadFile | None = File(None),
                      session: Session = Depends(_session)):
-        commande = session.scalar(select(Commande).where(Commande.code == code))
+        # verrou sur la commande jusqu'au commit : deux envois simultanés passent l'un après l'autre
+        commande = session.scalar(select(Commande).where(Commande.code == code).with_for_update())
         if commande is None:
             return JSONResponse(INTROUVABLE, status_code=404)
         propres, erreurs = verifier_informations({
@@ -143,7 +149,12 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
             session.rollback()
             finition.annuler()
             raise
-        finition.valider()
+        try:
+            finition.valider()
+        except OSError as e:  # les informations sont enregistrées ; le logo reste l'ancien, on le note
+            finition.annuler()
+            session.add(Journal(niveau='erreur', action='logo_non_range', detail={'code': code, 'erreur': str(e)}))
+            session.commit()
         return {'enregistre': True, 'logo': a_un_logo(session, commande)}
 
     @app.get('/api/commandes/{code}/envoi')

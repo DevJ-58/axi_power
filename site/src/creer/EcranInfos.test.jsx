@@ -81,7 +81,7 @@ test('brouillon repris après rafraîchissement, logo à rechoisir', async () =>
   expect(screen.getByText('Choisis à nouveau ton logo.')).toBeInTheDocument()
 })
 
-test('nouvelle commande : les champs reviennent', async () => {
+test('nouvelle commande : les champs reviennent, le logo est à rechoisir', async () => {
   sessionStorage.setItem('axi_infos', JSON.stringify({
     code: 'AXI-AUTR-ECOM-MAND', champs: { whatsapp: '05 11 22 33 44', nom_etudiant: 'Awa Koné', theme: 'Ancien thème' },
     logoChoisi: true, logoEnregistre: true,
@@ -92,7 +92,7 @@ test('nouvelle commande : les champs reviennent', async () => {
   expect(champ('Numéro WhatsApp')).toHaveValue('05 11 22 33 44')
   expect(champ('Ton nom')).toHaveValue('Awa Koné')
   expect(screen.queryByText('Logo enregistré')).toBeNull()  // le logo appartenait à l'autre commande
-  expect(screen.queryByText('Choisis à nouveau ton logo.')).toBeNull()
+  expect(screen.getByText('Choisis à nouveau ton logo.')).toBeInTheDocument()  // l'écran dit de le rechoisir
 })
 
 test('logo enregistré puis retiré', async () => {
@@ -151,4 +151,19 @@ test('thème : compteur sous le champ', async () => {
   expect(screen.getByText('0 / 90')).toBeInTheDocument()
   taper('Thème', 'Irriguer juste')
   expect(screen.getByText('14 / 90')).toBeInTheDocument()
+})
+
+test('rafraîchir, taper, rafraîchir : le logo reste à rechoisir', async () => {
+  serveur()
+  ouvrir()
+  await screen.findByText('34')
+  fireEvent.change(champ("Logo de l'école (facultatif)"), { target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] } })
+  cleanup()
+  ouvrir()
+  await screen.findByText('34')
+  taper('Thème', 'Irriguer juste')
+  cleanup()
+  ouvrir()
+  await screen.findByText('34')
+  expect(screen.getByText('Choisis à nouveau ton logo.')).toBeInTheDocument()
 })

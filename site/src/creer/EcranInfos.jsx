@@ -38,7 +38,8 @@ function Formulaire({ code }) {
     return {
       champs: { ...VIDE, ...(b?.champs ?? {}) },
       logoEnregistre: meme && !!b.logoEnregistre,
-      logoPerdu: meme && !!b.logoChoisi,
+      // Un logo choisi (ou enregistré sur une autre commande) est à rechoisir : l'écran le dit.
+      logoPerdu: !!b && (meme ? !!b.logoChoisi : !!(b.logoChoisi || b.logoEnregistre)),
     }
   })
   const [champs, setChamps] = useState(depart.champs)
@@ -68,7 +69,7 @@ function Formulaire({ code }) {
     if (premier) document.getElementById(IDS[premier])?.focus()
   }, [erreurs])
 
-  const garder = (suite, logoChoisi = !!logo) => ecrireBrouillon(code, suite, { logoChoisi, logoEnregistre })
+  const garder = (suite, logoChoisi = !!logo || logoPerdu) => ecrireBrouillon(code, suite, { logoChoisi, logoEnregistre })
 
   function changer(nom, valeur) {
     const suite = { ...champs, [nom]: valeur }

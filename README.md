@@ -159,7 +159,8 @@ quelques secondes. Un PDF scanné est refusé avec son message. Si l'API est arr
 **À la mise en ligne :** régler dans Caddy une taille maximale de requête d'environ 26 Mo
 (`request_body max_size`). Le site refuse déjà un fichier de plus de 25 Mo avant de l'envoyer, et
 l'API refuse un envoi annoncé trop gros ; mais un envoi sans taille annoncée serait reçu en entier
-avant d'être refusé.
+avant d'être refusé. C'est pourquoi l'API refuse aussi (411) un envoi qui n'annonce pas sa taille ;
+un navigateur l'annonce toujours.
 
 Le code de la commande reste dans l'onglet (`sessionStorage`) : un rafraîchissement de la page
 reprend l'envoi au lieu de le perdre. Les fichiers envoyés sont rangés dans `donnees/` (ignoré par
@@ -177,8 +178,8 @@ l'école (facultatif, PNG ou JPEG de 2 Mo au maximum).
   serveur vérifie chaque champ et renvoie un message sous chaque champ faux ; rien n'est enregistré
   tant qu'un champ est faux.
 - Le numéro est accepté sous plusieurs formes (`07 00 00 00 00`, `+225…`) et rangé en `+225XXXXXXXXXX`.
-- Le logo est relu puis réenregistré en PNG dans `donnees/commandes/<code>/logo.png` ; il est
-  supprimé avec la commande, au bout de 7 jours.
+- Le logo est relu, réduit à 1200 pixels de côté au plus, puis réenregistré en PNG dans
+  `donnees/commandes/<code>/logo.png` ; il est supprimé avec la commande, au bout de 7 jours.
 - Les informations ne changent plus une fois l'analyse commencée : l'écran affiche alors un message.
 
 Ces colonnes viennent de la migration `0003_informations` (thème, durée, nom de l'étudiant, école,
