@@ -46,6 +46,9 @@ class Commande(Base):
     nom_etudiant: Mapped[str | None] = mapped_column(String(80))
     ecole: Mapped[str | None] = mapped_column(String(120))
     encadreur: Mapped[str | None] = mapped_column(String(80))
+    template: Mapped[str | None] = mapped_column(String(20))           # écran 3
+    palette: Mapped[str | None] = mapped_column(String(10))
+    nb_diapos: Mapped[int | None] = mapped_column(Integer)
     nom_fichier: Mapped[str | None] = mapped_column(String(255))
     taille: Mapped[int | None] = mapped_column(Integer)                # octets
     refus: Mapped[str | None] = mapped_column(String(20))              # clé de extraction.refus.MESSAGES

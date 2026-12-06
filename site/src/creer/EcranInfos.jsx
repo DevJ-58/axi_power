@@ -8,12 +8,12 @@ import {
 } from './api.js'
 import { ecrireBrouillon, lireBrouillon } from './brouillon.js'
 import { BarreFiche, Fiche } from './Fiche.jsx'
+import { TYPES_DOCUMENT as TYPES } from './style.js'
 
 const VIDE = {
   whatsapp: '', type_document: 'memoire', theme: '', duree: '15', langue: 'fr',
   nom_etudiant: '', ecole: '', encadreur: '',
 }
-const TYPES = [['memoire', 'Mémoire'], ['rapport_stage', 'Rapport de stage'], ['expose', 'Exposé'], ['projet', 'Projet']]
 const LANGUES = [['fr', 'Français'], ['en', 'English']]
 const DUREES = ['10', '15', '20', '30']
 // Ordre de l'écran : le premier champ en erreur reçoit le focus.
