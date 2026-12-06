@@ -147,3 +147,13 @@ def test_panne_avant_commit_ne_laisse_aucun_fichier(session_test, pdf, tmp_path,
     with pytest.raises(OSError):
         envois.enregistrer_envoi(session_test, tmp_path / 'd', 'x.pdf', io.BytesIO(pdf))
     assert not any((tmp_path / 'd').rglob('*.*'))
+
+
+def test_envoi_sans_taille_annoncee_refuse(client, fabrique_test):
+    def morceaux():  # envoi « chunked » : aucune taille annoncée, la barrière ne pourrait rien vérifier
+        yield b'--x\r\nContent-Disposition: form-data; name="fichier"; filename="a.pdf"\r\n\r\n%PDF'
+        yield b'0' * 1024 + b'\r\n--x--\r\n'
+    r = client.post('/api/commandes', content=morceaux(), headers={'content-type': 'multipart/form-data; boundary=x'})
+    assert r.status_code == 411 and 'taille' in r.json()['message']
+    with fabrique_test() as s:
+        assert s.scalar(select(func.count()).select_from(Commande)) == 0

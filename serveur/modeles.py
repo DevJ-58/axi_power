@@ -41,6 +41,11 @@ class Commande(Base):
     whatsapp: Mapped[str | None] = mapped_column(String(20))        # donné à l'écran 2
     type_document: Mapped[str | None] = mapped_column(String(20))
     langue: Mapped[str | None] = mapped_column(String(2))
+    theme: Mapped[str | None] = mapped_column(String(90))              # écran 2
+    duree: Mapped[int | None] = mapped_column(Integer)                 # minutes
+    nom_etudiant: Mapped[str | None] = mapped_column(String(80))
+    ecole: Mapped[str | None] = mapped_column(String(120))
+    encadreur: Mapped[str | None] = mapped_column(String(80))
     nom_fichier: Mapped[str | None] = mapped_column(String(255))
     taille: Mapped[int | None] = mapped_column(Integer)                # octets
     refus: Mapped[str | None] = mapped_column(String(20))              # clé de extraction.refus.MESSAGES
