@@ -1,0 +1,129 @@
+"""Découpage du document en grandes parties et comparaison avec le plan attendu pour son type."""
+import re
+from dataclasses import asdict, dataclass
+
+from extraction.modele import DocumentExtrait
+from extraction.texte import normaliser
+
+_INTRO = ('introduction', 'Introduction', ('introduction', 'introduction generale'))
+_CONCLUSION = ('conclusion', 'Conclusion', ('conclusion', 'conclusion generale', 'recommandations', 'perspectives'))
+
+# (rôle, nom affiché, mots-clés normalisés : minuscules, sans accents)
+PLANS_MODELES: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {
+    'memoire': [
+        _INTRO,
+        ('cadre', 'Revue de littérature', ('revue', 'litterature', 'cadre theorique', "etat de l'art",
+                                           'literature review')),
+        ('methodologie', 'Méthodologie', ('methodologie', 'materiel et methode', 'materiel et methodes', 'methodes',
+                                          'approche methodologique', 'methodology', 'methods')),
+        ('resultats', 'Résultats', ('resultats', 'results', 'analyse des resultats', 'presentation des resultats')),
+        ('discussion', 'Discussion', ('discussion', 'interpretation')),
+        _CONCLUSION,
+    ],
+    'stage': [
+        _INTRO,
+        ('structure', "Présentation de la structure d'accueil", ("presentation de l'entreprise", "structure d'accueil",
+                                                                 "l'entreprise", "organisme d'accueil", 'company')),
+        ('activites', 'Déroulement du stage', ('deroulement', 'activites', 'missions', 'taches', 'travaux realises',
+                                               'tasks')),
+        ('bilan', 'Apports et difficultés', ('apports', 'difficultes', 'bilan', 'acquis', 'lessons')),
+        _CONCLUSION,
+    ],
+    'expose': [
+        _INTRO,
+        ('developpement', 'Développement', ()),  # toute partie sans rôle reconnu
+        _CONCLUSION,
+    ],
+    'projet': [
+        ('contexte', 'Contexte et problème', ('contexte', 'probleme', 'problematique', 'constat', 'background')),
+        ('objectifs', 'Objectifs', ('objectifs', 'objectives', 'buts')),
+        ('solution', 'Solution proposée', ('solution', 'proposition', 'approche', 'concept')),
+        ('moyens', 'Moyens et planning', ('moyens', 'budget', 'planning', 'calendrier', 'ressources',
+                                          "plan d'action")),
+        _CONCLUSION,
+    ],
+}
+
+HORS_PRESENTATION = ('dedicace', 'remerciements', 'remerciement', 'sommaire', 'table des matieres',
+                     'liste des figures', 'liste des tableaux', 'liste des sigles', 'liste des abreviations',
+                     'sigles et abreviations', 'resume', 'abstract', 'bibliographie', 'references',
+                     'references bibliographiques', 'webographie', 'annexe', 'annexes', 'glossaire')
+
+DEBUT = 'Début du document'
+RE_NUMEROTATION = re.compile(
+    r'^\s*(?:(?:chapitre|partie|section)\s+[\w]+\s*[:.\-–]?|\d+(?:\.\d+)*\.?|[ivxlc]+\s*[.\-–)]|[a-h][.)])\s*')
+
+
+@dataclass
+class Partie:
+    titre: str
+    niveau: int
+    premier_bloc: int
+    dernier_bloc: int
+    pages: tuple[int, int]
+    mots: int
+    role: str | None = None
+    hors_presentation: bool = False
+
+
+@dataclass
+class Structure:
+    type_document: str
+    parties: list[Partie]
+    manquantes: list[str]
+
+    def vers_dict(self) -> dict:
+        return asdict(self)
+
+
+def _contient(titre: str, cle: str) -> bool:
+    return re.search(r'(?<!\w)' + re.escape(cle) + r'(?!\w)', titre) is not None
+
+
+def _titre_nu(titre: str) -> str:
+    return RE_NUMEROTATION.sub('', normaliser(titre)).strip()
+
+
+def _role(titre: str, plan) -> str | None:
+    t = _titre_nu(titre)
+    for role, _, cles in plan:
+        if any(_contient(t, c) for c in cles):
+            return role
+    return None
+
+
+def _hors_presentation(titre: str) -> bool:
+    t = _titre_nu(titre)
+    return any(_contient(t, c) for c in HORS_PRESENTATION)
+
+
+def structurer(doc: DocumentExtrait, type_document: str) -> Structure:
+    plan = PLANS_MODELES[type_document]
+    niveaux = [b.niveau for b in doc.blocs if b.type == 'titre' and b.niveau]
+    haut = min(niveaux) if niveaux else None
+
+    groupes: list[tuple[str, list]] = []
+    for b in doc.blocs:
+        if b.type == 'titre' and b.niveau == haut:
+            groupes.append((b.texte, [b]))
+        elif groupes:
+            groupes[-1][1].append(b)
+        else:
+            groupes.append((DEBUT, [b]))
+
+    parties = []
+    for titre, blocs in groupes:
+        p = Partie(titre, haut or 1, blocs[0].id, blocs[-1].id, (blocs[0].page, blocs[-1].page),
+                   sum(len(b.texte.split()) for b in blocs))
+        if titre != DEBUT:
+            if _hors_presentation(titre):
+                p.hors_presentation = True
+            else:
+                p.role = _role(titre, plan)
+                if p.role is None and type_document == 'expose':
+                    p.role = 'developpement'
+        parties.append(p)
+
+    recus = {p.role for p in parties if p.role}
+    manquantes = [nom for role, nom, _ in plan if role not in recus]
+    return Structure(type_document, parties, manquantes)
