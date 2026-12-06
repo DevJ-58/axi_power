@@ -5,7 +5,7 @@ import unicodedata
 RE_NUMERO = re.compile(
     r'^\s*(?:\d+(?:\.\d+)*\.?|[IVXLC]+\s*[.\-–)]|[A-H][.)]|(?i:chapitre|partie|section)\s+[\wIVX]+)\s',
 )
-RE_LEGENDE = re.compile(r'^(?:figure|fig\.|tableau|photo|image|graphique|carte|source)\s*n?°?\s*\d*\s*[:.\-–]',
+RE_LEGENDE = re.compile(r'^(?:figure|fig\.|tableau|photo|image|graphique|carte|source)\s*n?°?\s*\d*\s*[:.\-–—]',
                         re.IGNORECASE)
 RE_SOMMAIRE = re.compile(r'(?:\.{4,}|…{2,}|(?:\.\s){4,}|\t)\s*\d{1,3}\s*$')
 RE_NUMERO_PAGE = re.compile(r'^\s*(?:[-–]\s*)?(?:page\s+)?\d{1,3}(?:\s*(?:/|sur)\s*\d{1,3})?(?:\s*[-–])?\s*$',
@@ -30,6 +30,19 @@ def recoller(texte: str, ligne: str) -> str:
     if texte.endswith('-') and ligne[:1].islower() and len(texte) > 1 and texte[-2].isalpha():
         return texte[:-1] + ligne
     return texte + ' ' + ligne
+
+
+def choisir_cible(legende: str, avant, apres):
+    """Objet (tableau ou image) d'une légende parmi ses deux voisins (type, id) ou None.
+    Convention française : la légende d'un tableau est au-dessus, celle d'une figure en dessous."""
+    if legende.lower().startswith('tableau'):
+        ordre = [(apres, 'tableau'), (avant, 'tableau'), (avant, None), (apres, None)]
+    else:
+        ordre = [(avant, 'image'), (apres, 'image'), (avant, None), (apres, None)]
+    for voisin, attendu in ordre:
+        if voisin is not None and (attendu is None or voisin[0] == attendu):
+            return voisin[1]
+    return None
 
 
 def situer(textes_pages: list[str], extrait: str, depuis: int = 1) -> int | None:

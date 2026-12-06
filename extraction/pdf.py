@@ -6,7 +6,7 @@ from pathlib import Path
 
 from extraction.modele import Bloc, DocumentExtrait
 from extraction.refus import FichierRefuse
-from extraction.texte import RE_LEGENDE, RE_NUMERO, RE_NUMERO_PAGE, RE_SOMMAIRE, normaliser, recoller
+from extraction.texte import RE_LEGENDE, RE_NUMERO, RE_NUMERO_PAGE, RE_SOMMAIRE, choisir_cible, normaliser, recoller
 from extraction.verifier import PAGES_MAX
 
 MARGE_HAUT_BAS = 0.08
@@ -15,6 +15,7 @@ IMAGE_PAGE_MAX = 0.90   # au-delà, l'image couvre la page (page scannée)
 PAGE_VIDE = 30          # caractères : en dessous, la page est « sans texte »
 PART_SCANNEE = 0.60
 TEXTE_MIN = 200
+TITRE_MAX = 150        # caractères : au-delà, c'est une phrase, pas un titre
 
 
 @dataclass
@@ -111,13 +112,14 @@ def taille_du_corps(lignes: list[Ligne]) -> float:
     return poids.most_common(1)[0][0] if poids else 11.0
 
 
-def est_titre(l: Ligne, corps: float) -> bool:
+def est_titre(l: Ligne, corps: float, largeur_page: float | None = None) -> bool:
     t = l.texte.strip()
-    if not t or len(t) > 150 or RE_SOMMAIRE.search(t) or RE_NUMERO_PAGE.match(t):
+    if not t or len(t) > TITRE_MAX or RE_SOMMAIRE.search(t) or RE_NUMERO_PAGE.match(t):
         return False
     if l.taille >= corps * 1.15:
         return True
-    if l.gras and len(t) <= 100 and not t.endswith('.'):
+    pleine_ligne = largeur_page is not None and (l.x1 - l.x0) >= largeur_page * 0.85
+    if l.gras and len(t) <= 100 and not t.endswith(('.', ':', '?', ';', ',')) and not pleine_ligne:
         return True
     return bool(RE_NUMERO.match(t) and (l.gras or l.taille > corps) and len(t) <= 120)
 
@@ -174,7 +176,7 @@ def elements_texte(lignes: list[Ligne], corps: float) -> list[Element]:
         if RE_SOMMAIRE.search(l.texte):
             precedente = None
             continue
-        if est_titre(l, corps):
+        if est_titre(l, corps, largeur_max[l.page]):
             dernier = elements[-1] if elements else None
             if (dernier and dernier.type == 'titre' and precedente is not None and precedente.page == l.page
                     and dernier.taille == l.taille and l.top - precedente.top < l.taille * 1.8
@@ -186,7 +188,7 @@ def elements_texte(lignes: list[Ligne], corps: float) -> list[Element]:
         else:
             dernier = elements[-1] if elements else None
             continuer = (dernier is not None and dernier.type == 'paragraphe' and precedente is not None
-                         and precedente.page == l.page and not est_titre(precedente, corps)
+                         and precedente.page == l.page and not est_titre(precedente, corps, largeur_max[l.page])
                          and abs(precedente.taille - l.taille) < .6
                          and l.top - precedente.top <= interligne * 1.3
                          and not (precedente.texte.rstrip().endswith(('.', '!', '?', ':'))
@@ -197,6 +199,9 @@ def elements_texte(lignes: list[Ligne], corps: float) -> list[Element]:
             else:
                 elements.append(Element(l.page, l.top, 'paragraphe', l.bottom, l.texte, l.taille, None, l.gras))
         precedente = l
+    for e in elements:  # titre recollé devenu trop long, ou question : c'est une phrase
+        if e.type == 'titre' and (len(e.texte) > TITRE_MAX or e.texte.rstrip().endswith('?')):
+            e.type, e.niveau = 'paragraphe', None
     return elements
 
 
@@ -230,13 +235,13 @@ def _lier_legendes(ordre: list[Element], blocs: list[Bloc]) -> None:
     for i, (e, b) in enumerate(zip(ordre, blocs)):
         if b.type != 'paragraphe' or not RE_LEGENDE.match(b.texte):
             continue
-        voisins = []
-        for j in (i - 1, i + 1):
-            if 0 <= j < len(ordre) and blocs[j].type in ('tableau', 'image') and blocs[j].page == b.page:
-                o = ordre[j]
-                voisins.append((min(abs(e.top - o.bottom), abs(o.top - e.bottom)), blocs[j].id))
-        if voisins:
-            b.type, b.lie_a = 'legende', min(voisins)[1]
+        def voisin(j):
+            if 0 <= j < len(blocs) and blocs[j].type in ('tableau', 'image') and blocs[j].page == b.page:
+                return blocs[j].type, blocs[j].id
+            return None
+        cible = choisir_cible(b.texte, voisin(i - 1), voisin(i + 1))
+        if cible is not None:
+            b.type, b.lie_a = 'legende', cible
 
 
 def _cellules(tableau) -> list[list[str]]:

@@ -101,6 +101,11 @@ def structurer(doc: DocumentExtrait, type_document: str) -> Structure:
     plan = PLANS_MODELES[type_document]
     niveaux = [b.niveau for b in doc.blocs if b.type == 'titre' and b.niveau]
     haut = min(niveaux) if niveaux else None
+    # le titre du document seul à son niveau : les vraies parties sont au niveau suivant
+    if haut is not None and niveaux.count(haut) == 1:
+        suivants = sorted({n for n in niveaux if n > haut})
+        if suivants and niveaux.count(suivants[0]) >= 2:
+            haut = suivants[0]
 
     groupes: list[tuple[str, list]] = []
     for b in doc.blocs:
@@ -125,5 +130,14 @@ def structurer(doc: DocumentExtrait, type_document: str) -> Structure:
         parties.append(p)
 
     recus = {p.role for p in parties if p.role}
+    # un rôle traité dans un sous-titre (« 2.1 Objectifs ») n'est pas manquant ; les annexes ne comptent pas
+    for p in parties:
+        if p.hors_presentation:
+            continue
+        for b in doc.blocs:
+            if p.premier_bloc < b.id <= p.dernier_bloc and b.type == 'titre':
+                role = _role(b.texte, plan)
+                if role:
+                    recus.add(role)
     manquantes = [nom for role, nom, _ in plan if role not in recus]
     return Structure(type_document, parties, manquantes)

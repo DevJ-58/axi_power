@@ -86,3 +86,25 @@ def test_vers_dict_et_plans():
     assert set(PLANS_MODELES) == {'memoire', 'stage', 'expose', 'projet'}
     d = structurer(doc_titres(['Introduction']), 'expose').vers_dict()
     assert d['parties'][0]['role'] == 'introduction' and d['parties'][0]['pages'] == (1, 1)
+
+
+def test_titre_du_document_seul_au_niveau_1():
+    # le titre du document est le seul de niveau 1 : on découpe sur le niveau 2
+    blocs = [Bloc(1, 'titre', 1, 'Cahier des charges', niveau=1)]
+    for t in ('Contexte', 'Objectifs', 'Conclusion'):
+        blocs += [Bloc(len(blocs) + 1, 'titre', 1, t, niveau=2), Bloc(len(blocs) + 2, 'paragraphe', 1, 'texte')]
+    s = structurer(DocumentExtrait('pdf', 1, blocs, [''], []), 'projet')
+    assert [p.titre for p in s.parties] == ['Début du document', 'Contexte', 'Objectifs', 'Conclusion']
+    assert s.parties[0].premier_bloc == 1 and s.parties[0].dernier_bloc == 1
+
+
+def test_role_trouve_dans_un_sous_titre():
+    blocs = [Bloc(1, 'titre', 1, '1. Contexte et problématique', niveau=1),
+             Bloc(2, 'titre', 1, '2. Présentation du projet', niveau=1),
+             Bloc(3, 'titre', 1, '2.1 Objectifs', niveau=2),
+             Bloc(4, 'titre', 2, '3. Organisation', niveau=1),
+             Bloc(5, 'titre', 2, '3.1 Planning et jalons', niveau=2),
+             Bloc(6, 'titre', 2, 'Annexe A. Solution technique', niveau=1),
+             Bloc(7, 'titre', 2, '4. Conclusion', niveau=1)]
+    s = structurer(DocumentExtrait('pdf', 2, blocs, ['', ''], []), 'projet')
+    assert s.manquantes == ['Solution proposée']  # un sous-titre d'annexe ne compte pas

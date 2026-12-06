@@ -60,3 +60,15 @@ def test_plus_de_200_pages(tmp_path):
     with pytest.raises(FichierRefuse) as e:
         extraire_pdf(tmp_path / 'g.pdf', tmp_path / 'img')
     assert e.value.raison == 'pages' and '201' in e.value.message
+
+
+def test_legende_avec_tiret_long_et_convention(tmp_path):
+    # « Tableau » au-dessus de son tableau, « Figure » sous son image, tiret long « — »
+    faire_pdf(tmp_path / 'l.pdf', [[('legende', 'Tableau 1 — Coûts'), ('tableau', [['Poste', 'Coût'], ['Pompe', '45']]),
+                                    ('legende', 'Tableau 2 — Délais'), ('tableau', [['Phase', 'Mois'], ['Essai', '2']]),
+                                    ('image', (200, 120)), ('legende', 'Figure 1 — Parcelle')]])
+    d = extraire_pdf(tmp_path / 'l.pdf', tmp_path / 'img')
+    t1, t2 = [b for b in d.blocs if b.type == 'tableau']
+    im = next(b for b in d.blocs if b.type == 'image')
+    assert {b.texte: b.lie_a for b in d.blocs if b.type == 'legende'} == {
+        'Tableau 1 — Coûts': t1.id, 'Tableau 2 — Délais': t2.id, 'Figure 1 — Parcelle': im.id}

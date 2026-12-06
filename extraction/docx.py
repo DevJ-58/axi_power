@@ -5,7 +5,7 @@ from pathlib import Path
 
 from extraction.modele import Bloc, DocumentExtrait
 from extraction.refus import FichierRefuse
-from extraction.texte import RE_LEGENDE, RE_SOMMAIRE, situer
+from extraction.texte import RE_LEGENDE, RE_SOMMAIRE, choisir_cible, situer
 from extraction.verifier import PAGES_MAX
 
 RE_STYLE_TITRE = re.compile(r'^(?:heading|titre)\s*(\d)$', re.IGNORECASE)
@@ -42,7 +42,7 @@ def _niveau_titre(p, texte: str) -> int | None:
         return int(m.group(1))
     if style.lower() in ('title', 'titre'):
         return 1
-    if _tout_en_gras(p) and len(texte) <= 100 and not texte.endswith('.'):
+    if _tout_en_gras(p) and len(texte) <= 100 and not texte.endswith(('.', ':', '?', ';', ',')):
         if RE_NIVEAU_1.match(texte):
             return 1
         return 2
@@ -97,11 +97,11 @@ def _lier_legendes(blocs: list[Bloc]) -> None:
     for i, b in enumerate(blocs):
         if b.type != 'legende':
             continue
-        voisins = [blocs[j] for j in (i - 1, i + 1) if 0 <= j < len(blocs) and blocs[j].type in ('tableau', 'image')]
-        if not voisins:
-            continue
-        prefere = 'tableau' if b.texte.lower().startswith('tableau') else 'image'
-        b.lie_a = next((v.id for v in voisins if v.type == prefere), voisins[0].id)
+        def voisin(j):
+            if 0 <= j < len(blocs) and blocs[j].type in ('tableau', 'image'):
+                return blocs[j].type, blocs[j].id
+            return None
+        b.lie_a = choisir_cible(b.texte, voisin(i - 1), voisin(i + 1))
 
 
 def extraire_docx(chemin: Path, dossier_images: Path, pdf: Path) -> DocumentExtrait:

@@ -79,3 +79,18 @@ def test_interligne_large_garde_un_seul_paragraphe(tmp_path):
 
 def test_normaliser():
     assert normaliser('  Méthodo-\nlogie  GÉNÉRALE ') == 'methodologie generale'
+
+
+def test_longue_question_en_gras_n_est_pas_un_titre(tmp_path):
+    question = ("Comment concevoir une plateforme qui rend lisible la qualité de l'air relevée par les stations "
+                "de la ville et qui anticipe les pics de pollution ?")
+    faire_pdf(tmp_path / 'q.pdf', [[('titre1', '1. Problématique'), ('para', LONG), ('gras', question), ('para', LONG)]])
+    d = extraire_pdf(tmp_path / 'q.pdf', tmp_path / 'img')
+    assert [b.texte for b in d.blocs if b.type == 'titre'] == ['1. Problématique']
+    assert any(b.type == 'paragraphe' and b.texte.startswith('Comment concevoir') and b.gras for b in d.blocs)
+
+
+def test_amorce_en_gras_avec_deux_points_n_est_pas_un_titre(tmp_path):
+    faire_pdf(tmp_path / 'a.pdf', [[('titre1', '2. Objectifs'), ('gras', 'Objectifs spécifiques :'), ('para', LONG)]])
+    d = extraire_pdf(tmp_path / 'a.pdf', tmp_path / 'img')
+    assert [b.texte for b in d.blocs if b.type == 'titre'] == ['2. Objectifs']
