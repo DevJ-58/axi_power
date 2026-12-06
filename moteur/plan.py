@@ -85,8 +85,12 @@ def verifier_plan(rep: Repartition) -> Callable[[dict], str | None]:
                 if not isinstance(pages, list) or not pages or not all(
                         isinstance(p, int) and not isinstance(p, bool) and premiere <= p <= derniere for p in pages):
                     return f'Les diapos de la partie {k} doivent citer des pages entre {premiere} et {derniere}.'
-        if rep.conclusion and not _texte((plan.get('conclusion') or {}).get('phrase')):
+        conclusion = plan.get('conclusion') or {}
+        if rep.conclusion and not _texte(conclusion.get('phrase')):
             return 'La conclusion doit avoir une phrase finale.'
+        if rep.conclusion and rep.trame == 'complete' and not any(
+                _texte(t) for t in (conclusion.get('bilan') or []) + (conclusion.get('perspectives') or [])):
+            return 'La conclusion doit avoir un bilan ou des perspectives.'
         return None
 
     return verifier

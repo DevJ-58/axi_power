@@ -51,14 +51,14 @@ def test_plafond_et_ecart():
 
 
 def test_fusion_des_plus_courtes():
-    mots = [1000, 100, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000]
+    mots = [1000, 100, 1000, 1000, 1000, 1000, 1000, 1000]
     s = structure(*[(m, None) for m in mots], (500, 'conclusion'))
     r = repartir(s, 25)
-    assert 2 * len(r.parties) <= 25 - 7 and len(r.parties) == 9
+    assert 2 * len(r.parties) <= 25 - 7 and len(r.parties) == 7
     fusion = r.parties[0]
     assert fusion.indices == [0, 1] and fusion.titres == ['Partie 0', 'Partie 1']
     assert fusion.pages == (1, 4) and fusion.mots == 1100
-    assert r.fixes == 2 + 1 + 1 + 9 + 2 + 1 and sum(p.diapos for p in r.parties) == 25 - r.fixes
+    assert r.fixes == 2 + 1 + 1 + 7 + 2 + 1 and sum(p.diapos for p in r.parties) == 25 - r.fixes
 
 
 def test_premiere_partie_fusionnee_avec_la_suivante():
@@ -69,3 +69,14 @@ def test_premiere_partie_fusionnee_avec_la_suivante():
 
 def test_aucune_partie():
     assert repartir(structure((300, None, True), (400, 'conclusion')), 10) is None
+
+
+def test_partie_reduite_a_un_titre_rejoint_la_suivante():
+    s = structure((4, None), (1000, None), (1000, None))
+    r = repartir(s, 10)
+    assert [p.indices for p in r.parties] == [[0, 1], [2]]
+
+
+def test_sept_parties_au_plus():
+    r = repartir(structure(*[(1000, None)] * 10), 30)
+    assert len(r.parties) == 7 and sorted(i for p in r.parties for i in p.indices) == list(range(10))

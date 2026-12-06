@@ -95,9 +95,10 @@ def verifier_resume(doc: DocumentExtrait, partie: Partie) -> Callable[[dict], st
         for chiffre in reponse.get('chiffres') or []:
             if not isinstance(chiffre, dict) or not dans_la_partie(chiffre.get('page')):
                 return f'Chaque chiffre doit citer une page entre {premiere} et {derniere}.'
-            page = doc.textes_pages[chiffre['page'] - 1] if chiffre['page'] <= len(doc.textes_pages) else ''
+            # un paragraphe porte la page où il commence : le chiffre peut être sur la page suivante
+            pages = doc.textes_pages[chiffre['page'] - 1:chiffre['page'] + 1]
             valeur = _sans_espaces(str(chiffre.get('valeur') or ''))
-            if not valeur or valeur not in _sans_espaces(page):
+            if not valeur or not any(valeur in _sans_espaces(page) for page in pages):
                 return f"Le chiffre « {chiffre.get('valeur')} » n'est pas écrit à la page {chiffre['page']}."
         return None
 

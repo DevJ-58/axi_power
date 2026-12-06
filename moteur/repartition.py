@@ -12,6 +12,8 @@ from extraction.structure import DEBUT, Structure
 
 TRAME_COMPLETE_MIN = 25
 MOTS_PAR_DIAPO = 120
+MOTS_MIN = 30  # en dessous, une partie n'est qu'un titre (« PARTIE I ») : elle rejoint la suivante
+PARTIES_MAX = 7  # le générateur accepte de 1 à 7 parties
 
 
 @dataclass
@@ -48,14 +50,29 @@ def _fixes(trame: str, nb_parties: int, avec_conclusion: bool) -> int:
     return 1 + 1 + (1 if avec_conclusion else 0) + 1
 
 
-def _fusionner(parties: list[PartiePlan]) -> list[PartiePlan]:
-    """La partie la plus courte rejoint sa voisine précédente (la première rejoint la suivante)."""
-    k = min(range(len(parties)), key=lambda i: (parties[i].mots, i))
-    a, b = (k - 1, k) if k > 0 else (0, 1)
+def _unir(parties: list[PartiePlan], a: int, b: int) -> list[PartiePlan]:
     p, q = parties[a], parties[b]
     union = PartiePlan(p.titres + q.titres, p.indices + q.indices,
                        (min(p.pages[0], q.pages[0]), max(p.pages[1], q.pages[1])), p.mots + q.mots)
     return parties[:a] + [union] + parties[b + 1:]
+
+
+def _fusionner(parties: list[PartiePlan]) -> list[PartiePlan]:
+    """La partie la plus courte rejoint sa voisine précédente (la première rejoint la suivante)."""
+    k = min(range(len(parties)), key=lambda i: (parties[i].mots, i))
+    return _unir(parties, *((k - 1, k) if k > 0 else (0, 1)))
+
+
+def _titres_seuls(parties: list[PartiePlan]) -> list[PartiePlan]:
+    """Une partie de moins de MOTS_MIN mots rejoint la suivante (la dernière rejoint la précédente)."""
+    k = 0
+    while k < len(parties) and len(parties) > 1:
+        if parties[k].mots < MOTS_MIN:
+            parties = _unir(parties, *((k, k + 1) if k + 1 < len(parties) else (k - 1, k)))
+            k = max(k - 1, 0)
+        else:
+            k += 1
+    return parties
 
 
 def _partager(parties: list[PartiePlan], contenu: int) -> None:
@@ -85,7 +102,11 @@ def repartir(structure: Structure, nb_diapos: int) -> Repartition | None:
     trame = 'complete' if nb_diapos >= TRAME_COMPLETE_MIN else 'courte'
     parties = [PartiePlan([structure.parties[i].titre], [i], structure.parties[i].pages, structure.parties[i].mots)
                for i in plan]
-    while len(parties) > 1 and nb_diapos - _fixes(trame, len(parties), bool(conclusion)) < len(parties):
+    parties = _titres_seuls(parties)
+    if sum(p.mots for p in parties) < MOTS_MIN:
+        return None
+    while len(parties) > PARTIES_MAX or (
+            len(parties) > 1 and nb_diapos - _fixes(trame, len(parties), bool(conclusion)) < len(parties)):
         parties = _fusionner(parties)
     fixes = _fixes(trame, len(parties), bool(conclusion))
     contenu = nb_diapos - fixes

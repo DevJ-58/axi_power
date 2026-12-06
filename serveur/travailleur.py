@@ -93,8 +93,16 @@ def analyser(session: Session, tache: Tache) -> None:
     """Une étape de l'analyse (un appel à l'IA) ; s'il en reste, une nouvelle tâche reprend la suite."""
     from moteur.analyse import etape
 
-    commande = session.get(Commande, tache.commande_id)
-    if commande is not None and etape(session, commande) == 'suite':
+    # une seule chaîne par commande : si une autre tient déjà la commande (appel IA long, tâche crue
+    # bloquée puis reprise), celle-ci s'arrête sans rien faire
+    commande = session.scalar(select(Commande).where(Commande.id == tache.commande_id)
+                              .with_for_update(skip_locked=True))
+    if commande is None or etape(session, commande) != 'suite':
+        return
+    autre = session.scalar(select(Tache.id).where(
+        Tache.commande_id == commande.id, Tache.type == 'analyser', Tache.id != tache.id,
+        Tache.etat.in_((EtatTache.attente, EtatTache.en_cours))).limit(1))
+    if autre is None:
         ajouter_tache(session, 'analyser', commande_id=commande.id)
 
 
@@ -117,8 +125,8 @@ REPORTS_ALERTE = 6  # à partir du 6e report (environ 4 heures d'attente), le jo
 def _quitter_la_file(session: Session, tache: Tache) -> None:
     if tache.commande_id is not None:
         commande = session.get(Commande, tache.commande_id)
-        if commande is not None:
-            commande.en_file_depuis = None
+        if commande is not None and commande.en_file_depuis is not None:  # n'écrit que si besoin :
+            commande.en_file_depuis = None  # la ligne peut être tenue par une analyse en cours
 
 
 def reporter_pour_quota(session: Session, tache: Tache) -> None:

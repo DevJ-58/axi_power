@@ -173,3 +173,34 @@ def test_trop_pauvre(session_test, commande, monkeypatch, tmp_path):
     assert ia.recus == []
     r = fichier(session_test, commande, 'analyse')
     assert r['trop_pauvre'] is True and r['plan'] is None
+
+
+def test_pas_de_seconde_chaine_quand_une_analyse_tourne(session_test, fabrique_test, commande, monkeypatch):
+    ia = installer(monkeypatch, IAJuste())
+    with fabrique_test() as autre:  # une autre chaîne tient la commande (appel IA en cours)
+        autre.scalar(select(Commande).where(Commande.id == commande.id).with_for_update())
+        executer_une(session_test)
+    assert ia.recus == [] and en_attente(session_test, commande) == []
+
+
+def test_pas_de_doublon_de_tache_suivante(session_test, commande, monkeypatch):
+    installer(monkeypatch, IAJuste())
+    ajouter_tache(session_test, 'analyser', commande_id=commande.id,
+                  executer_apres=datetime.now(UTC) + timedelta(hours=1))  # reprise d'une tâche crue bloquée
+    session_test.commit()
+    executer_une(session_test)
+    assert len(en_attente(session_test, commande)) == 1
+
+
+def test_partie_titre_seul_pas_resumee_seule(session_test, commande, monkeypatch):
+    ia = installer(monkeypatch, IAJuste())
+    doc = document()
+    doc.blocs.insert(2, Bloc(99, 'titre', 2, 'PARTIE I', niveau=1))
+    for i, b in enumerate(doc.blocs):
+        b.id = i
+    f = session_test.scalar(select(Fichier).where(Fichier.role == 'extrait'))
+    Path(f.chemin).write_text(json.dumps(doc.vers_dict(), ensure_ascii=False), encoding='utf-8')
+    jusqu_au_bout(session_test)
+    resumes = [r for r in ia.recus if '"parties"' not in r]
+    assert resumes and all(len(r.split()) > 20 for r in resumes)  # jamais un titre seul envoyé à résumer
+    assert fichier(session_test, commande, 'analyse')['plan'] is not None

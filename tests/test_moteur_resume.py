@@ -49,3 +49,10 @@ def test_resume_avec_ia_simulee():
     ia = IASimulee([json.dumps(faux), json.dumps(juste)])
     (texte,) = morceaux(DOC, METHODE)
     assert demander(ia, CONSIGNE_RESUME, texte, SCHEMA_RESUME, verifier=verifier_resume(DOC, METHODE)) == juste
+
+
+def test_chiffre_d_un_paragraphe_a_cheval_sur_deux_pages():
+    doc = DocumentExtrait('docx', 2, [Bloc(0, 'paragraphe', 1, 'Début du texte. Suite : 62 % des parcelles.')],
+                          ['Début du texte.', 'Suite : 62 % des parcelles.'])
+    v = verifier_resume(doc, Partie('P', 1, 0, 0, (1, 1), 8))
+    assert v({'idees': [{'texte': 'x', 'pages': [1]}], 'chiffres': [{'valeur': '62 %', 'sens': 'x', 'page': 1}]}) is None

@@ -18,7 +18,7 @@ from extraction.structure import structurer
 from moteur.anonymisation import anonymiser_document, connus_de
 from moteur.ia import creer_fournisseur, demander
 from moteur.plan import SCHEMA_PLAN, assembler, consigne_plan, entree_plan, verifier_plan
-from moteur.repartition import repartir
+from moteur.repartition import MOTS_MIN, repartir
 from moteur.resume import CONSIGNE_RESUME, SCHEMA_RESUME, morceaux, verifier_resume
 from serveur.modeles import Commande, Fichier, Journal
 
@@ -80,6 +80,7 @@ def etape(session: Session, commande: Commande) -> str:
 
     unites = [(f'p{i}m{n}', i, texte)
               for i in [i for p in rep.parties for i in p.indices] + rep.conclusion
+              if structure.parties[i].mots >= MOTS_MIN  # un titre seul n'est pas résumé (il garde sa place)
               for n, texte in enumerate(morceaux(anonyme, structure.parties[i]))]
     partiel_f = _fichier(session, commande, 'analyse_partiel')
     partiel = json.loads(Path(partiel_f.chemin).read_text(encoding='utf-8')) if partiel_f else {}

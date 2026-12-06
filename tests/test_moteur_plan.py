@@ -64,3 +64,11 @@ def test_assembler():
     assert plan['parties'][1]['titres_document'] == ['Résultats', 'Discussion']
     assert plan['parties'][1]['pages'] == [10, 20] and plan['conclusion']['phrase'] == 'Fin.'
     assert assembler(rep(conclusion=()), plan_juste())['conclusion'] == {}
+
+
+def test_trame_complete_conclusion_en_deux_diapos():
+    complete = Repartition('complete', rep().parties, [5], 11, None)
+    p = plan_juste()
+    p['conclusion'] = {'phrase': 'Fin.', 'bilan': [], 'perspectives': []}
+    assert verifier_plan(complete)(p)  # sans bilan ni perspectives, une diapo de conclusion manquerait
+    assert verifier_plan(complete)(plan_juste()) is None
