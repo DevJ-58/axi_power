@@ -20,3 +20,6 @@ documents_etudiants/
 *.mp4
 *.mov
 *.pptx
+
+# Maquettes de conception
+.superpowers/
