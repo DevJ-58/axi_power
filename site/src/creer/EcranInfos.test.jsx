@@ -40,7 +40,7 @@ test('saisie puis Continuer : envoi et passage au style', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Rapport de stage' }))
   expect(screen.getByRole('button', { name: 'Rapport de stage' })).toHaveAttribute('aria-pressed', 'true')
   fireEvent.click(screen.getByRole('button', { name: 'Continuer' }))
-  expect(await screen.findByText('Étape suivante en construction.')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Choisis ton style' })).toBeInTheDocument()
   const [url, options] = fetch.mock.calls.find(([, o]) => o?.method === 'PUT')
   expect(url).toBe(`/api/commandes/${CODE}/informations`)
   expect(Object.fromEntries(options.body)).toEqual({
@@ -103,7 +103,7 @@ test('logo enregistré puis retiré', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Retirer' }))
   remplir()
   fireEvent.click(screen.getByRole('button', { name: 'Continuer' }))
-  await screen.findByText('Étape suivante en construction.')
+  await screen.findByRole('heading', { name: 'Choisis ton style' })
   expect(corpsDuPut(fetch).get('retirer_logo')).toBe('true')
 })
 

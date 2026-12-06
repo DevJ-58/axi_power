@@ -77,3 +77,16 @@ export async function enregistrerInformations(code, champs, logo, retirerLogo) {
   if (reponse.status === 404) throw new CommandeIntrouvable()
   throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
 }
+
+// Écran 3 : le template, la palette (son nom seulement) et le nombre de diapos.
+export async function enregistrerStyle(code, choix) {
+  const reponse = await appeler(`/api/commandes/${encodeURIComponent(code)}/style`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(choix),
+  })
+  if (reponse.ok) return reponse.json()
+  const contenu = await reponse.json().catch(() => ({}))
+  if (reponse.status === 422 && contenu.erreurs) throw new ErreursChamps(contenu.erreurs)
+  if (reponse.status === 409 && contenu.message) throw new CommandeFermee(contenu.message)
+  if (reponse.status === 404) throw new CommandeIntrouvable()
+  throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
+}

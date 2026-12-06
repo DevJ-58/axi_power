@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router-dom'
 import EcranEnvoi from './EcranEnvoi.jsx'
 import EcranInfos from './EcranInfos.jsx'
+import EcranStyle from './EcranStyle.jsx'
 import './creer.css'
 
 const ETAPES = ['Document', 'Informations', 'Style', 'Plan', 'Aperçu']
@@ -28,7 +29,7 @@ function EnConstruction({ titre }) {
 export default function Creer() {
   const { pathname, hash } = useLocation()
   const suivi = hash === '#suivi'
-  const pas = suivi ? 0 : pathname.endsWith('/informations') ? 2 : pathname.endsWith('/style') ? 3 : 1
+  const pas = suivi ? 0 : pathname.endsWith('/informations') ? 2 : pathname.endsWith('/style') ? 3 : pathname.endsWith('/analyse') ? 4 : 1
 
   useEffect(() => {
     document.title = 'axi_power — créer ma soutenance'
@@ -55,7 +56,8 @@ export default function Creer() {
             <Routes>
               <Route index element={<EcranEnvoi />} />
               <Route path="informations" element={<EcranInfos />} />
-              <Route path="style" element={<EnConstruction titre="Ton style" />} />
+              <Route path="style" element={<EcranStyle />} />
+              <Route path="analyse" element={<EnConstruction titre="Analyse" />} />
             </Routes>
           )}
         </div>

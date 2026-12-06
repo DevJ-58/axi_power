@@ -13,3 +13,18 @@ export function lireBrouillon() {
 export function ecrireBrouillon(code, champs, { logoChoisi = false, logoEnregistre = false } = {}) {
   sessionStorage.setItem(CLE, JSON.stringify({ code, champs, logoChoisi, logoEnregistre }))
 }
+
+// Brouillon de l'écran 3 : template, palette, nombre de diapos et si l'étudiant a touché le curseur.
+const CLE_STYLE = 'axi_style'
+
+export function lireStyle() {
+  try {
+    return JSON.parse(sessionStorage.getItem(CLE_STYLE)) ?? null
+  } catch {
+    return null
+  }
+}
+
+export function ecrireStyle(code, { template, palette, nb, nbTouche }) {
+  sessionStorage.setItem(CLE_STYLE, JSON.stringify({ code, template, palette, nb, nbTouche }))
+}
