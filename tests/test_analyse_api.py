@@ -135,3 +135,10 @@ def test_continuer_ne_reste_pas_bloque(client, faire, fabrique_test):
         debut = time.monotonic()
         r = client.post(f'/api/commandes/{CODE}/analyse/continuer')
         assert r.status_code == 409 and time.monotonic() - debut < 5
+
+
+def test_sans_titres(client, faire):
+    faire(statut=StatutCommande.echec, refus='sans_titres')
+    assert lire(client).json()['etat'] == 'sans_titres'
+    faire(code='AXI-TEST-SUIV-0005', analyse={'sans_titres': True})
+    assert lire(client, 'AXI-TEST-SUIV-0005').json()['etat'] == 'sans_titres'

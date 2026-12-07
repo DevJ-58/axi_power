@@ -98,3 +98,11 @@ test('document trop court : renvoyer un document abandonne cette commande', asyn
   await screen.findByRole('heading', { name: 'Ton document', level: 1 })
   expect(fetch.mock.calls.some(([url, o]) => o?.method === 'POST' && url.endsWith('/analyse/abandonner'))).toBe(true)
 })
+
+test('document sans titres : on dit quoi corriger', async () => {
+  serveur({ etat: 'sans_titres', code: CODE })
+  ouvrir()
+  expect(await screen.findByText(/aucun titre/)).toBeInTheDocument()
+  expect(screen.queryByText(/pas assez de contenu/)).not.toBeInTheDocument()
+  expect(bouton('Envoyer le document corrigé')).toBeInTheDocument()
+})

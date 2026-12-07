@@ -44,6 +44,11 @@ def retenues(structure: Structure) -> tuple[list[int], list[int]]:
     return plan, conclusion
 
 
+def sans_titres(structure: Structure) -> bool:
+    """Du texte, mais aucun titre reconnu : tout est resté dans le début du document."""
+    return all(p.titre == DEBUT for p in structure.parties) and sum(p.mots for p in structure.parties) >= MOTS_MIN
+
+
 def _fixes(trame: str, nb_parties: int, avec_conclusion: bool) -> int:
     if trame == 'complete':
         return 2 + 1 + 1 + nb_parties + (2 if avec_conclusion else 0) + 1

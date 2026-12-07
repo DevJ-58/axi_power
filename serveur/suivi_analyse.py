@@ -68,8 +68,8 @@ def etat_analyse(session: Session, code: str) -> dict | None:
     base = {'code': c.code, 'pages': c.pages, 'nb_diapos': c.nb_diapos}
     if c.statut in APRES_ANALYSE:
         return {'etat': 'pret', **base}
-    if c.refus == 'trop_pauvre':
-        return {'etat': 'trop_pauvre', **base}
+    if c.refus in ('trop_pauvre', 'sans_titres'):
+        return {'etat': c.refus, **base}
     if c.refus == 'analyse' or c.statut == StatutCommande.echec:
         return {'etat': 'echec', **base}
     if c.statut != StatutCommande.en_analyse:
@@ -77,6 +77,8 @@ def etat_analyse(session: Session, code: str) -> dict | None:
     analyse = _lire(session, c, 'analyse') or {}
     if analyse.get('trop_pauvre'):
         return {'etat': 'trop_pauvre', **base}
+    if analyse.get('sans_titres'):
+        return {'etat': 'sans_titres', **base}
     if analyse.get('en_attente') == 'ecart' and isinstance(analyse.get('ecart'), dict):
         return {'etat': 'ecart', **base, 'ecart': {'demande': analyse['ecart'].get('demande'),
                                                    'possible': analyse['ecart'].get('possible')}}

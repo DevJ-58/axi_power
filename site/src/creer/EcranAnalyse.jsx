@@ -40,7 +40,7 @@ function Suivi({ code }) {
         if (fini) return
         setEtat(r); setHorsLigne(false); setErreurLecture('')
         if (r.etat === 'non_lancee') { naviguer('/creer/style', { replace: true }); return }
-        if (r.etat === 'pret' || r.etat === 'echec' || r.etat === 'trop_pauvre') return  // plus rien ne bougera
+        if (r.etat === 'pret' || r.etat === 'echec' || r.etat === 'trop_pauvre' || r.etat === 'sans_titres') return  // plus rien ne bougera
       } catch (e) {
         if (fini) return
         if (e instanceof CommandeIntrouvable) { naviguer('/creer', { replace: true }); return }
@@ -116,6 +116,14 @@ function Suivi({ code }) {
         <div className="alerte erreur" role="alert"><span className="ico">!</span><div><b>Ton document n'a pas assez de contenu pour une soutenance.</b>
           On ne remplit pas avec des idées qui ne sont pas les tiennes. Complète ton document et renvoie-le : tu n'as rien payé.</div></div>
         <div className="actions"><button type="button" className="bouton petit" onClick={nouveauDocument}>Envoyer un document complété</button></div>
+      </>
+    )
+  } else if (etat.etat === 'sans_titres') {
+    corps = (
+      <>
+        <div className="alerte erreur" role="alert"><span className="ico">!</span><div><b>On n'a trouvé aucun titre dans ton document.</b>
+          Sans titres, on ne peut pas le découper en parties. Mets les titres de tes parties en gras, ou avec le style « Titre 1 » de Word, puis renvoie-le : tu n'as rien payé.</div></div>
+        <div className="actions"><button type="button" className="bouton petit" onClick={nouveauDocument}>Envoyer le document corrigé</button></div>
       </>
     )
   } else if (etat.etat === 'echec') {

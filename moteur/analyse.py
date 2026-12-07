@@ -24,7 +24,7 @@ from moteur.formes import formes_permises
 from moteur.ia import creer_fournisseur, demander
 from moteur.notes import budget, mots_pour
 from moteur.plan import SCHEMA_PLAN, assembler, consigne_plan, entree_plan, verifier_plan
-from moteur.repartition import MOTS_MIN, repartir
+from moteur.repartition import MOTS_MIN, repartir, sans_titres
 from moteur.remplir import (SCHEMA_REMPLIR, consigne_remplir, diapos_finales, entree_remplir, ressources_partie,
                             verifier_remplir)
 from moteur.resume import CONSIGNE_RESUME, SCHEMA_RESUME, morceaux, verifier_resume
@@ -96,11 +96,13 @@ def etape(session: Session, commande: Commande) -> str:
     rep = repartir(structure, commande.nb_diapos)
     entete = {'version': VERSION, 'langue': commande.langue, 'manquantes': structure.manquantes}
     if rep is None:
+        raison = 'sans_titres' if sans_titres(structure) else 'trop_pauvre'
         _ecrire(session, commande, 'analyse', dossier / 'analyse.json',
-                {**entete, 'trop_pauvre': True, 'trame': None, 'ecart': None, 'parties': [], 'plan': None,
+                {**entete, 'trop_pauvre': raison == 'trop_pauvre', 'sans_titres': raison == 'sans_titres',
+                 'trame': None, 'ecart': None, 'parties': [], 'plan': None,
                  'table': table})
         # rien à faire sans inventer : la commande est close et ne compte plus dans la limite des analyses
-        commande.statut, commande.refus = StatutCommande.echec, 'trop_pauvre'
+        commande.statut, commande.refus = StatutCommande.echec, raison
         return 'arret'
     analyse_f = _fichier(session, commande, 'analyse')
     resultat = json.loads(Path(analyse_f.chemin).read_text(encoding='utf-8')) if analyse_f else None

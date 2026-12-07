@@ -16,6 +16,9 @@ MESSAGES = {
                "tu n'as rien payé.",
     'trop_pauvre': "Ton document n'a pas assez de contenu pour une soutenance. Complète-le et renvoie-le : "
                    "tu n'as rien payé.",
+    'sans_titres': "On n'a trouvé aucun titre dans ton document : on ne peut pas le découper en parties. "
+                   "Mets les titres de tes parties en gras, ou avec le style « Titre 1 » de Word, puis renvoie-le : "
+                   "tu n'as rien payé.",
     'abandon': 'Tu as choisi de renvoyer un document complété. Recommence en envoyant ton document.',
 }
 
