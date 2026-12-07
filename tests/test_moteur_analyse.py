@@ -335,3 +335,17 @@ def test_ecriture_reessaie_si_le_fichier_est_lu(monkeypatch, tmp_path):
     monkeypatch.setattr(analyse.time, 'sleep', lambda s: None)
     analyse._remplacer(tmp_path / 'a.tmp', tmp_path / 'a.json') if (tmp_path / 'a.tmp').write_text('{}') else None
     assert (tmp_path / 'a.json').read_text() == '{}' and len(essais) == 3
+
+
+def test_sans_titres(session_test, commande, monkeypatch):
+    """Assez de texte mais aucun titre : on le dit à l'étudiant, au lieu de « pas assez de contenu »."""
+    ia = installer(monkeypatch, IAJuste())
+    plat = DocumentExtrait('docx', 3, [Bloc(k, 'paragraphe', k + 1, PHRASE * 30) for k in range(3)], [PHRASE * 30] * 3)
+    f = session_test.scalar(select(Fichier).where(Fichier.role == 'extrait'))
+    Path(f.chemin).write_text(json.dumps(plat.vers_dict(), ensure_ascii=False), encoding='utf-8')
+    jusqu_au_bout(session_test)
+    assert ia.recus == []
+    r = fichier(session_test, commande, 'analyse')
+    assert r['sans_titres'] is True and r['trop_pauvre'] is False and r['plan'] is None
+    session_test.refresh(commande)
+    assert commande.statut == StatutCommande.echec and commande.refus == 'sans_titres'

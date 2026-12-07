@@ -91,7 +91,7 @@ export async function enregistrerStyle(code, choix) {
   throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
 }
 
-// Écran 4 : où en est l'analyse ({ etat: en_cours | file | ecart | trop_pauvre | echec | pret | non_lancee, … }).
+// Écran 4 : où en est l'analyse ({ etat: en_cours | file | ecart | trop_pauvre | sans_titres | echec | pret | non_lancee, … }).
 export async function lireAnalyse(code) {
   const reponse = await appeler(`/api/commandes/${encodeURIComponent(code)}/analyse`, { headers: { Accept: 'application/json' } })
   if (reponse.status === 404) throw new CommandeIntrouvable()
