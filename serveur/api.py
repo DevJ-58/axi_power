@@ -19,6 +19,7 @@ from serveur.informations import (LOGO_MAX, MESSAGES_CHAMPS, CommandeFermee, Log
                                   enregistrer_informations, preparer_logo, verifier_informations,
                                   verifier_ouverte)
 from serveur.modeles import Commande, Journal, Tarif
+from serveur.suivi_analyse import commande_active, etat_analyse
 from serveur.style import InfosManquantes, enregistrer_style, verifier_prete_pour_style, verifier_style
 
 MARGE_MULTIPART = 64 * 1024  # en-têtes du formulaire autour du fichier
@@ -189,5 +190,25 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
         if etat is None:
             return JSONResponse(INTROUVABLE, status_code=404)
         return etat
+
+    @app.get('/api/commandes/{code}/analyse')
+    def suivi_analyse(code: str, session: Session = Depends(_session)):
+        etat = etat_analyse(session, code)
+        if etat is None:
+            return JSONResponse(INTROUVABLE, status_code=404)
+        return etat
+
+    @app.post('/api/commandes/{code}/analyse/continuer')
+    def continuer_analyse(code: str, session: Session = Depends(_session)):
+        from moteur.analyse import accepter_ecart
+        commande = commande_active(session, code)
+        if commande is None:
+            return JSONResponse(INTROUVABLE, status_code=404)
+        session.refresh(commande, with_for_update=True)  # deux clics en même temps : un seul relance
+        if not accepter_ecart(session, commande):
+            session.rollback()
+            return JSONResponse({'message': "Rien à continuer : ton analyse suit son cours."}, status_code=409)
+        session.commit()
+        return {'continue': True}
 
     return app
