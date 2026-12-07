@@ -89,7 +89,7 @@ test('Lancer l analyse : envoi des choix puis étape suivante', async () => {
   await screen.findByText('34')
   accepter()
   lancer()
-  expect(await screen.findByText('Étape suivante en construction.')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'On lit ton document' })).toBeInTheDocument()
   const [url, options] = fetch.mock.calls.find(([, o]) => o?.method === 'PUT')
   expect(url).toBe(`/api/commandes/${CODE}/style`)
   expect(options.headers['Content-Type']).toBe('application/json')
@@ -163,7 +163,7 @@ test('deux choix très rapprochés : aucun n est perdu', async () => {
   })
   accepter()
   lancer()
-  await screen.findByText('Étape suivante en construction.')
+  await screen.findByRole('heading', { name: 'On lit ton document' })
   expect(corpsDuPut(fetch)).toEqual({ template: 'seve', palette: 'bleu', nb_diapos: 18, consentement_ia: true })
 })
 
