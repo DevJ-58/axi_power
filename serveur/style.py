@@ -1,11 +1,11 @@
 """Écran 3 « Choisis ton style » : template, palette, nombre de diapos et accord pour l'IA."""
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from serveur.file_taches import ajouter_tache
-from serveur.informations import verifier_ouverte
+from serveur.informations import CommandeFermee, verifier_ouverte
 from serveur.modeles import Commande, EtatTache, StatutCommande, Tache
 
 # Couleurs de la maquette (parcours, écran style). Le navigateur n'envoie que le nom ;
@@ -73,8 +73,18 @@ def verifier_prete_pour_style(commande: Commande) -> None:
         raise InfosManquantes()
 
 
+ANALYSES_NON_PAYEES_MAX = 2  # anti-abus : par numéro WhatsApp (la limite par adresse IP viendra en ligne)
+NON_PAYEES = (StatutCommande.en_analyse, StatutCommande.plan_pret, StatutCommande.apercu_pret,
+              StatutCommande.paiement_attente)
+
+
 def enregistrer_style(session: Session, commande: Commande, propres: dict) -> None:
     verifier_prete_pour_style(commande)
+    autres = session.scalar(select(func.count(Commande.id)).where(
+        Commande.whatsapp == commande.whatsapp, Commande.id != commande.id, Commande.statut.in_(NON_PAYEES),
+        Commande.expiration > datetime.now(UTC)))
+    if autres >= ANALYSES_NON_PAYEES_MAX:
+        raise CommandeFermee('limite')
     for nom, valeur in propres.items():
         setattr(commande, nom, valeur)
     commande.consentement_ia_le = datetime.now(UTC)  # l'étudiant a accepté l'envoi à l'IA

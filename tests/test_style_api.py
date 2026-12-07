@@ -147,3 +147,24 @@ def test_second_put_refuse_sans_doublon(client, commande_prete, fabrique_test):
     client.put(URL, json=BON)
     assert client.put(URL, json=BON).status_code == 409
     assert len(taches_analyse(fabrique_test)[1]) == 1
+
+
+def autre(fabrique, code, statut, expire=False):
+    fabriquer(fabrique, code=code, statut=statut,
+              expiration=datetime.now(UTC) + (timedelta(minutes=-1) if expire else timedelta(days=7)))
+
+
+def test_limite_deux_analyses_non_payees(client, commande_prete, fabrique_test):
+    autre(fabrique_test, 'AXI-2345-6789-AAAA', StatutCommande.en_analyse)
+    autre(fabrique_test, 'AXI-2345-6789-AAAB', StatutCommande.plan_pret)
+    r = client.put(URL, json=BON)
+    assert r.status_code == 409 and '2 analyses non payées' in r.json()['message']
+
+
+def test_limite_ignore_payees_expirees_et_echecs(client, commande_prete, fabrique_test):
+    autre(fabrique_test, 'AXI-2345-6789-AAAA', StatutCommande.en_analyse)
+    autre(fabrique_test, 'AXI-2345-6789-AAAB', StatutCommande.payee)
+    autre(fabrique_test, 'AXI-2345-6789-AAAC', StatutCommande.echec)
+    autre(fabrique_test, 'AXI-2345-6789-AAAD', StatutCommande.plan_pret, expire=True)
+    autre(fabrique_test, 'AXI-2345-6789-AAAE', StatutCommande.creee)
+    assert client.put(URL, json=BON).status_code == 200
