@@ -278,6 +278,18 @@ plan viennent ensuite.
   manquante, écart) ; la commande passe `plan_pret`.
 - Le générateur ne sait pas encore faire la trame courte : c'est au morceau 3.
 
+## L'écran d'analyse (morceau 4)
+
+- **Suivi réel** : `/creer/analyse` interroge `GET /api/commandes/{code}/analyse` toutes les 3 secondes.
+  Le moteur écrit son avancement (`avancement` dans `analyse.partiel.json`) ; la route le traduit en
+  5 étapes (lecture, parties, résumés, plan, diapos), sans relire le document ni montrer un chemin.
+- **États** : `en_cours`, `file` (quota de l'IA : position et prochain essai), `ecart`, `trop_pauvre`,
+  `echec`, `pret` (« Voir mon plan » s'active ; l'écran Plan vient au morceau suivant).
+- **Document trop court** : l'analyse s'arrête **avant le premier appel à l'IA**. « Continuer avec N
+  diapos » (`POST …/analyse/continuer`) relance l'analyse une seule fois ; « Envoyer un document
+  complété » ramène à l'écran 1.
+- **Limite** : au plus 2 analyses non payées par numéro WhatsApp (refus au lancement, écran 3).
+
 ## Choix techniques
 
 - **Morph et les anciens PowerPoint** : chaque transition est écrite avec un repli

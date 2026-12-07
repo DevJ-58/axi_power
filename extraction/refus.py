@@ -14,6 +14,9 @@ MESSAGES = {
                  "Ouvre-le sur ton ordinateur, enregistre-le de nouveau et renvoie-le.",
     'analyse': "On n'a pas réussi à analyser ton document. Écris-nous sur WhatsApp avec ton code de suivi : "
                "tu n'as rien payé.",
+    'trop_pauvre': "Ton document n'a pas assez de contenu pour une soutenance. Complète-le et renvoie-le : "
+                   "tu n'as rien payé.",
+    'abandon': 'Tu as choisi de renvoyer un document complété. Recommence en envoyant ton document.',
 }
 
 

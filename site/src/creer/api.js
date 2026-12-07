@@ -90,3 +90,27 @@ export async function enregistrerStyle(code, choix) {
   if (reponse.status === 404) throw new CommandeIntrouvable()
   throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
 }
+
+// Écran 4 : où en est l'analyse ({ etat: en_cours | file | ecart | trop_pauvre | echec | pret | non_lancee, … }).
+export async function lireAnalyse(code) {
+  const reponse = await appeler(`/api/commandes/${encodeURIComponent(code)}/analyse`, { headers: { Accept: 'application/json' } })
+  if (reponse.status === 404) throw new CommandeIntrouvable()
+  if (!reponse.ok) throw await erreurDe(reponse)
+  return reponse.json()
+}
+
+// Document trop court : l'étudiant accepte le nombre de diapos possible, l'analyse reprend.
+export async function continuerAnalyse(code) {
+  const reponse = await appeler(`/api/commandes/${encodeURIComponent(code)}/analyse/continuer`, { method: 'POST' })
+  if (reponse.ok) return reponse.json()
+  const contenu = await reponse.json().catch(() => ({}))
+  if (reponse.status === 404) throw new CommandeIntrouvable()
+  if (reponse.status === 409 && contenu.message) throw new CommandeFermee(contenu.message)
+  throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
+}
+
+// Document trop court : l'étudiant renvoie un document complété ; cette commande est close.
+export async function abandonnerAnalyse(code) {
+  const reponse = await appeler(`/api/commandes/${encodeURIComponent(code)}/analyse/abandonner`, { method: 'POST' })
+  if (!reponse.ok && reponse.status !== 409 && reponse.status !== 404) throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
+}

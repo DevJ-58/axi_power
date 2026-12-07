@@ -90,6 +90,8 @@ MESSAGES_FERMEE = {
     'pas_prete': "Ton document n'est pas encore prêt. Reviens à l'étape 1.",
     'analyse': 'Ton analyse a commencé : tes informations ne peuvent plus changer.',
     'expiree': 'Cette commande a expiré. Recommence en envoyant ton document.',
+    'limite': "Tu as déjà 2 analyses non payées avec ce numéro. Termine l'une d'elles ou attends "
+              "qu'elle expire (7 jours).",
 }
 
 

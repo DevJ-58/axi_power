@@ -197,6 +197,8 @@ def test_trop_pauvre(session_test, commande, monkeypatch, tmp_path):
     assert ia.recus == []
     r = fichier(session_test, commande, 'analyse')
     assert r['trop_pauvre'] is True and r['plan'] is None
+    session_test.refresh(commande)  # en échec : ne compte plus dans la limite des 2 analyses
+    assert commande.statut == StatutCommande.echec and commande.refus == 'trop_pauvre'
 
 
 def test_pas_de_seconde_chaine_quand_une_analyse_tourne(session_test, fabrique_test, commande, monkeypatch):
@@ -281,3 +283,55 @@ def test_chiffre_douteux_n_echoue_pas(session_test, commande, monkeypatch):
     assert [a['type'] for a in alertes].count('chiffre_inconnu') == 4
     session_test.refresh(commande)
     assert commande.statut == StatutCommande.plan_pret
+
+
+def test_avancement_ecrit(session_test, commande, monkeypatch):
+    installer(monkeypatch, IAJuste())
+    executer_une(session_test)
+    a = fichier(session_test, commande, 'analyse_partiel')['avancement']
+    assert a == {'etape': 'resume', 'fait': 1, 'total': 4, 'parties': 3}
+    jusqu_au_bout(session_test)
+    assert fichier(session_test, commande, 'analyse_partiel')['avancement'] == {
+        'etape': 'diapos', 'fait': 4, 'total': 4, 'parties': 3}
+
+
+def test_ecart_arrete_avant_l_ia(session_test, commande, monkeypatch):
+    ia = installer(monkeypatch, IAJuste())
+    commande.nb_diapos = 30
+    session_test.commit()
+    jusqu_au_bout(session_test)
+    assert ia.recus == []  # rien n'est dépensé avant le choix de l'étudiant
+    r = fichier(session_test, commande, 'analyse')
+    assert r['en_attente'] == 'ecart' and r['ecart']['demande'] == 30 and r['ecart']['possible'] < 30
+
+
+def test_ecart_accepte_va_jusqu_au_plan_pret(session_test, commande, monkeypatch):
+    from moteur.analyse import accepter_ecart
+    installer(monkeypatch, IAJuste())
+    commande.nb_diapos = 30
+    session_test.commit()
+    jusqu_au_bout(session_test)
+    assert accepter_ecart(session_test, commande) is True
+    session_test.commit()
+    assert accepter_ecart(session_test, commande) is False  # un 2e clic ne relance rien
+    assert len(en_attente(session_test, commande)) == 1
+    jusqu_au_bout(session_test)
+    session_test.refresh(commande)
+    assert commande.statut == StatutCommande.plan_pret
+    assert fichier(session_test, commande, 'analyse')['ecart']['demande'] == 30
+
+
+def test_ecriture_reessaie_si_le_fichier_est_lu(monkeypatch, tmp_path):
+    # Windows : remplacer un fichier ouvert par la route de suivi échoue un court instant
+    import os
+    vrai, essais = os.replace, []
+
+    def occupe(a, b):
+        essais.append(1)
+        if len(essais) < 3:
+            raise PermissionError('fichier ouvert')
+        vrai(a, b)
+    monkeypatch.setattr(analyse.os, 'replace', occupe)
+    monkeypatch.setattr(analyse.time, 'sleep', lambda s: None)
+    analyse._remplacer(tmp_path / 'a.tmp', tmp_path / 'a.json') if (tmp_path / 'a.tmp').write_text('{}') else None
+    assert (tmp_path / 'a.json').read_text() == '{}' and len(essais) == 3
