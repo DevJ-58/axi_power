@@ -161,3 +161,23 @@ body.etat-hors-ligne .site-parcours .hors-ligne{display:block}
 .site-parcours .accord.faux input{outline:2px solid var(--rouge);outline-offset:2px}
 .site-parcours .accord.faux .indic,.site-parcours .groupe.faux .indic{color:#9B0E18}
 .site-parcours .accord .indic{margin-left:32px}
+
+/* ── 4. analyse (maquette, section e-analyse) ── */
+.site-parcours .analyse{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+.site-parcours .suite{list-style:none;padding:0;margin:0}
+.site-parcours .suite li{display:grid;grid-template-columns:34px 1fr;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--trait)}
+.site-parcours .suite .pastille{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--trait);font-size:14px;color:var(--gris)}
+.site-parcours .suite li.fait .pastille{background:var(--noir);border-color:var(--noir);color:#fff}
+.site-parcours .suite li.cours .pastille{border-color:var(--rouge);border-top-color:transparent;animation:tourne 1s linear infinite}
+@keyframes tourne{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.site-parcours .suite li.cours .pastille{animation:none;border-top-color:var(--rouge)}}
+.site-parcours .suite li b{font-weight:600;align-self:center}
+.site-parcours .suite li p{grid-column:2;font-size:14px;color:var(--gris);margin:0}
+.site-parcours .suite li.attente b{color:var(--gris);font-weight:500}
+.site-parcours .jauge{height:6px;border-radius:3px;background:var(--fond);overflow:hidden;margin:6px 0 2px;grid-column:2}
+.site-parcours .jauge i{display:block;height:100%;background:var(--rouge);transition:width .6s}
+.site-parcours .grand-code{background:var(--noir);color:var(--blanc);border-radius:12px;padding:24px}
+.site-parcours .grand-code small{color:rgba(255,255,255,.65);font-size:14px}
+.site-parcours .grand-code b{display:block;font:400 clamp(28px,6cqi,52px)/1.05 Anton,sans-serif;letter-spacing:.04em;margin:8px 0 14px;overflow-wrap:anywhere}
+.site-parcours .grand-code p{font-size:14px;color:rgba(255,255,255,.75);margin:0}
+.site-parcours .grand-code .bouton{margin-top:16px}
