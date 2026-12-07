@@ -44,7 +44,7 @@ def test_expose_sans_role_compte_comme_developpement():
 
 def test_stage_structure_d_accueil():
     s = structurer(doc_titres(['Introduction', "Chapitre 1 : Présentation de la structure d'accueil",
-                               'Chapitre 2 : Déroulement du stage', 'Conclusion']), 'stage')
+                               'Chapitre 2 : Déroulement du stage', 'Conclusion']), 'rapport_stage')
     assert [p.role for p in s.parties] == ['introduction', 'structure', 'activites', 'conclusion']
     assert s.manquantes == ['Apports et difficultés']
 
@@ -83,7 +83,7 @@ def test_niveau_le_plus_haut_present():
 
 
 def test_vers_dict_et_plans():
-    assert set(PLANS_MODELES) == {'memoire', 'stage', 'expose', 'projet'}
+    assert set(PLANS_MODELES) == {'memoire', 'rapport_stage', 'expose', 'projet'}
     d = structurer(doc_titres(['Introduction']), 'expose').vers_dict()
     assert d['parties'][0]['role'] == 'introduction' and d['parties'][0]['pages'] == (1, 1)
 
@@ -124,7 +124,7 @@ def test_pages_anglaises_hors_presentation():
 
 def test_stage_en_anglais():
     s = structurer(doc_titres(['Introduction', 'Company presentation', 'Internship activities', 'Skills acquired',
-                               'Conclusion']), 'stage')
+                               'Conclusion']), 'rapport_stage')
     assert s.manquantes == []
 
 
@@ -133,3 +133,9 @@ def test_page_de_garde_en_grand_ne_mange_pas_le_document():
     for t in ('Introduction', 'Revue de littérature', 'Méthodologie', 'Résultats', 'Discussion', 'Conclusion'):
         blocs += [Bloc(len(blocs) + 1, 'titre', 2, t, niveau=2), Bloc(len(blocs) + 2, 'paragraphe', 2, 'texte')]
     assert structurer(DocumentExtrait('pdf', 2, blocs, ['', ''], []), 'memoire').manquantes == []
+
+
+def test_types_du_site_tous_connus():
+    # le site enregistre ces types (écran 2) : l'analyse doit connaître chacun
+    from serveur.informations import TYPES
+    assert set(TYPES) == set(PLANS_MODELES)

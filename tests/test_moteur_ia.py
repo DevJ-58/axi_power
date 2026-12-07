@@ -160,3 +160,15 @@ def test_verifier_trois_refus():
     with pytest.raises(ReponseInvalide):
         demander(ia, 'c', DOC, SCHEMA, verifier=lambda r: 'non')
     assert len(ia.appels) == 3
+
+
+def test_verifier_recoit_le_numero_d_essai():
+    vus = []
+
+    def verifier(r, essai):
+        vus.append(essai)
+        return None if essai == 3 else 'encore'
+    verifier.avec_essai = True
+    ia = IASimulee(['{', json.dumps({'titre': 'bon'}), json.dumps({'titre': 'bon'})])
+    demander(ia, 'c', DOC, SCHEMA, verifier=verifier)
+    assert vus == [2, 3]

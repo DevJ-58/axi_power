@@ -15,6 +15,7 @@ from serveur.file_taches import ajouter_tache
 from serveur.modeles import Commande, EtatTache, Fichier, Journal, StatutCommande, Tache
 from serveur.travailleur import executer_une
 
+APPELS = 4 + 1 + 3 + 1  # résumés (3 parties et la conclusion), plan, 3 parties remplies, notes fixes
 PHRASE = 'Le débit du canal a été mesuré chaque matin pendant la saison sèche. '
 
 
@@ -28,8 +29,10 @@ def document() -> DocumentExtrait:
 
 
 class IAJuste:
-    """Répond juste : une idée à la première page du morceau ; un plan au nombre exact de diapos."""
+    """Répond juste : une idée à la première page du morceau ; un plan au nombre exact de diapos ;
+    des diapos points_cles et des notes au budget demandé."""
     modele = 'simule'
+    puce = 'Le débit a été mesuré.'
 
     def __init__(self, pannes=()):
         self.recus, self.pannes = [], dict(pannes)  # {numéro d'appel: exception}
@@ -39,16 +42,36 @@ class IAJuste:
         if len(self.recus) in self.pannes:
             raise self.pannes.pop(len(self.recus))
         corps = contenu.removeprefix('<document>\n').removesuffix('\n</document>')
-        if 'parties' in schema['properties']:
+        proprietes = schema['properties']
+        if 'diapos' in proprietes:  # remplir une partie
+            plan = json.loads(corps.split('\n\n', 1)[0])
+            n = int(re.search(r'environ (\d+) mots', instruction).group(1))
+            rep = {'diapos': [{'forme': 'points_cles', 'titre': f'{d["titre"]} de [ÉTUDIANT-1]', 'notes': mots(n),
+                               'contenu': {'puces': [{'titre': 'Mesure', 'texte': self.puce},
+                                                     {'titre': 'Saison', 'texte': f'Saison sèche, point {k}.'}]}}
+                              for k, d in enumerate(plan['diapos'], start=1)]}
+        elif 'couverture' in proprietes:  # notes des diapos fixes
+            def budget(role):
+                m = re.search(role + r'[^\n]*?environ (\d+) mots', instruction)
+                return int(m.group(1)) if m else 0
+            e = json.loads(corps)
+            rep = {'couverture': mots(budget('couverture')), 'sommaire': mots(budget('sommaire')),
+                   'intercalaires': [mots(budget('intercalaires'))] * len(e['parties']) if budget('intercalaires') else [],
+                   'conclusion': mots(budget('conclusion'))}
+        elif 'parties' in proprietes:
             e = json.loads(corps)
             rep = {'parties': [{'titre': f'Partie de [ÉTUDIANT-1] {p["numero"]}', 'accroche': 'a',
-                                'diapos': [{'titre': f'D{k}', 'pages': [p['pages'][0]]} for k in range(p['diapos'])]}
+                                'diapos': [{'titre': f'D{k}', 'pages': [p['pages'][0]]} for k in range(1, p['diapos'] + 1)]}
                                for p in e['parties']],
                    'conclusion': {'phrase': 'Fin.', 'bilan': ['b'], 'perspectives': []}}
         else:
             page = int(re.search(r'\[p\. (\d+)\]', corps).group(1))
             rep = {'idees': [{'texte': 'Le débit a été mesuré', 'pages': [page]}], 'chiffres': []}
         return json.dumps(rep), {'lus': 10, 'produits': 5}
+
+
+def mots(n):
+    return ' '.join(['dire'] * n)
 
 
 @pytest.fixture
@@ -59,7 +82,8 @@ def commande(session_test, tmp_path):
     extrait.write_text(json.dumps(document().vers_dict(), ensure_ascii=False), encoding='utf-8')
     c = Commande(code='AXI-TEST-ANALYSE', statut=StatutCommande.en_analyse,
                  expiration=datetime.now(UTC) + timedelta(days=7), pages=4, prix=3000, type_document='memoire',
-                 langue='fr', nb_diapos=8, nom_etudiant='Awa Koné', ecole='INP-HB', encadreur='Dr Yao',
+                 langue='fr', nb_diapos=8, duree=10, theme='Irriguer juste', template='seve',
+                 palette='vert', nom_etudiant='Awa Koné', ecole='INP-HB', encadreur='Dr Yao',
                  whatsapp='+2250700000000', consentement_ia_le=datetime.now(UTC))
     session_test.add(c)
     session_test.flush()
@@ -102,7 +126,7 @@ def test_une_etape_par_passage(session_test, commande, monkeypatch):
     assert len(en_attente(session_test, commande)) == 1
     jusqu_au_bout(session_test)
     assert fichier(session_test, commande, 'analyse') is not None
-    assert len(ia.recus) == 4 + 1  # 3 parties et la conclusion, puis le plan
+    assert len(ia.recus) == APPELS
     assert en_attente(session_test, commande) == []
 
 
@@ -111,7 +135,7 @@ def test_rien_de_personnel_vers_l_ia(session_test, commande, monkeypatch):
     jusqu_au_bout(session_test)
     assert not any('Awa' in r or 'Koné' in r for r in ia.recus)
     notes = session_test.scalars(select(Journal).where(Journal.action == 'ia_appel')).all()
-    assert len(notes) == 5 and {n.detail['commande'] for n in notes} == {commande.id}
+    assert len(notes) == APPELS and {n.detail['commande'] for n in notes} == {commande.id}
     assert 'débit' not in json.dumps([n.detail for n in notes], ensure_ascii=False)
 
 
@@ -127,13 +151,13 @@ def test_resultat_au_format(session_test, commande, monkeypatch):
     assert reinjecter(r['plan'], r['table'])['parties'][0]['titre'] == 'Partie de Awa Koné 1'
     assert 'Awa' not in json.dumps(r['plan'], ensure_ascii=False)
     session_test.refresh(commande)
-    assert commande.statut == StatutCommande.en_analyse
+    assert commande.statut == StatutCommande.plan_pret
 
 
 def test_quota_au_milieu(session_test, commande, monkeypatch):
     ia = installer(monkeypatch, IAJuste(pannes={2: QuotaAtteint('quota')}))
     jusqu_au_bout(session_test)
-    assert len(ia.recus) == 5 + 1  # seul l'appel interrompu est refait
+    assert len(ia.recus) == APPELS + 1  # seul l'appel interrompu est refait
     assert ia.recus[1] == ia.recus[2]
     assert fichier(session_test, commande, 'analyse') is not None
 
@@ -204,3 +228,56 @@ def test_partie_titre_seul_pas_resumee_seule(session_test, commande, monkeypatch
     resumes = [r for r in ia.recus if '"parties"' not in r]
     assert resumes and all(len(r.split()) > 20 for r in resumes)  # jamais un titre seul envoyé à résumer
     assert fichier(session_test, commande, 'analyse')['plan'] is not None
+
+
+def test_analyse_complete_jusqu_au_plan_pret(session_test, commande, monkeypatch):
+    ia = installer(monkeypatch, IAJuste())
+    jusqu_au_bout(session_test)
+    assert len(ia.recus) == APPELS
+    s = fichier(session_test, commande, 'soutenance')
+    assert s['meta']['auteur'] == 'Awa Koné' and s['meta']['titre'] == 'Irriguer juste'
+    assert s['parties'][0]['titre'] == 'Partie de Awa Koné 1'
+    assert s['parties'][0]['diapos'][0]['titre'] == 'D1 de Awa Koné' and s['parties'][0]['diapos'][0]['notes']
+    assert sum(len(p['diapos']) for p in s['parties']) == 4 and s['notes_fixes']['couverture']
+    assert 'alertes' in fichier(session_test, commande, 'analyse')
+    session_test.refresh(commande)
+    assert commande.statut == StatutCommande.plan_pret
+    from generateur.construire import charger
+    f = session_test.scalar(select(Fichier).where(Fichier.commande_id == commande.id, Fichier.role == 'soutenance'))
+    assert charger(f.chemin)['meta']['auteur'] == 'Awa Koné'
+
+
+def relancer(session, c):
+    c.statut = StatutCommande.en_analyse
+    ajouter_tache(session, 'analyser', commande_id=c.id)
+    session.commit()
+
+
+def test_empreinte_refait_la_partie(session_test, commande, monkeypatch):
+    ia = installer(monkeypatch, IAJuste())
+    jusqu_au_bout(session_test)
+    f = session_test.scalar(select(Fichier).where(Fichier.commande_id == commande.id, Fichier.role == 'analyse'))
+    r = json.loads(Path(f.chemin).read_text(encoding='utf-8'))
+    r['plan']['parties'][1]['diapos'][0]['titre'] = 'Titre changé'  # comme le fera l'écran Plan
+    Path(f.chemin).write_text(json.dumps(r, ensure_ascii=False), encoding='utf-8')
+    relancer(session_test, commande)
+    avant = len(ia.recus)
+    jusqu_au_bout(session_test)
+    nouveaux = ia.recus[avant:]
+    # la partie changée, et les notes fixes (elles citent les titres) ; rien d'autre
+    assert len(nouveaux) == 2 and 'Titre changé' in nouveaux[0]
+    assert fichier(session_test, commande, 'soutenance')['parties'][1]['diapos'][0]['titre'] == 'Titre changé de Awa Koné'
+
+
+def test_chiffre_douteux_n_echoue_pas(session_test, commande, monkeypatch):
+    class IAChiffre(IAJuste):
+        puce = 'Le débit atteint 99 litres.'
+    ia = installer(monkeypatch, IAChiffre())
+    jusqu_au_bout(session_test)
+    assert len(ia.recus) == 4 + 1 + 3 * 3 + 1  # chaque partie redemandée 2 fois, acceptée au 3e essai
+    s = fichier(session_test, commande, 'soutenance')
+    assert all(d['bloquee'] == {'raison': 'chiffre_inconnu', 'nombres': ['99']} for p in s['parties'] for d in p['diapos'])
+    alertes = fichier(session_test, commande, 'analyse')['alertes']
+    assert [a['type'] for a in alertes].count('chiffre_inconnu') == 4
+    session_test.refresh(commande)
+    assert commande.statut == StatutCommande.plan_pret
