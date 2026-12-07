@@ -28,7 +28,8 @@ from moteur.remplir import (SCHEMA_REMPLIR, consigne_remplir, diapos_finales, en
                             verifier_remplir)
 from moteur.resume import CONSIGNE_RESUME, SCHEMA_RESUME, morceaux, verifier_resume
 from moteur.soutenance import alertes, assembler_soutenance
-from serveur.modeles import Commande, Fichier, Journal, StatutCommande
+from serveur.file_taches import ajouter_tache
+from serveur.modeles import Commande, EtatTache, Fichier, Journal, StatutCommande, Tache
 
 VERSION = 1
 CONSERVATION = timedelta(days=7)
@@ -86,6 +87,14 @@ def etape(session: Session, commande: Commande) -> str:
                 {**entete, 'trop_pauvre': True, 'trame': None, 'ecart': None, 'parties': [], 'plan': None,
                  'table': table})
         return 'arret'
+    analyse_f = _fichier(session, commande, 'analyse')
+    resultat = json.loads(Path(analyse_f.chemin).read_text(encoding='utf-8')) if analyse_f else None
+    if rep.ecart and not (resultat or {}).get('ecart_accepte') and not (resultat or {}).get('plan'):
+        # document trop court pour le nombre demandé : on attend le choix de l'étudiant, sans dépenser l'IA
+        _ecrire(session, commande, 'analyse', dossier / 'analyse.json',
+                {**entete, 'en_attente': 'ecart', 'trop_pauvre': False, 'trame': rep.trame, 'ecart': rep.ecart,
+                 'parties': [], 'plan': None, 'table': table})
+        return 'arret'
 
     unites = [(f'p{i}m{n}', i, texte)
               for i in [i for p in rep.parties for i in p.indices] + rep.conclusion
@@ -96,17 +105,20 @@ def etape(session: Session, commande: Commande) -> str:
     if partiel.get('version') != VERSION:
         partiel = {'version': VERSION, 'unites': {}}
     ia = fournisseur()
+
+    def avancer(etape_en_cours: str, fait: int, total: int) -> None:
+        partiel['avancement'] = {'etape': etape_en_cours, 'fait': fait, 'total': total, 'parties': len(rep.parties)}
+
     for cle, i, texte in unites:
         if cle in partiel['unites']:
             continue
         partiel['unites'][cle] = demander(ia, CONSIGNE_RESUME, texte, SCHEMA_RESUME,
                                           journal=_noter(session, commande, cle),
                                           verifier=verifier_resume(anonyme, structure.parties[i]))
+        avancer('resume', sum(c in partiel['unites'] for c, _, _ in unites), len(unites))
         _ecrire(session, commande, 'analyse_partiel', dossier / 'analyse.partiel.json', partiel)
         return 'suite'
 
-    analyse_f = _fichier(session, commande, 'analyse')
-    resultat = json.loads(Path(analyse_f.chemin).read_text(encoding='utf-8')) if analyse_f else None
     if not resultat or not resultat.get('plan'):
         resumes = {}
         for cle, i, _ in unites:
@@ -121,6 +133,8 @@ def etape(session: Session, commande: Commande) -> str:
         _ecrire(session, commande, 'analyse', dossier / 'analyse.json',
                 {**entete, 'trop_pauvre': False, 'trame': rep.trame, 'ecart': rep.ecart, 'parties': parties,
                  'plan': assembler(rep, plan_ia), 'table': table})
+        avancer('diapos', 0, len(rep.parties) + 1)
+        _ecrire(session, commande, 'analyse_partiel', dossier / 'analyse.partiel.json', partiel)
         return 'suite'
 
     # contenu de chaque partie du plan : un appel par partie, refait si la partie du plan a changé
@@ -135,6 +149,7 @@ def etape(session: Session, commande: Commande) -> str:
                            journal=_noter(session, commande, cle),
                            verifier=verifier_remplir(plan_partie, r, anonyme, resultat['table'], mots))
         partiel['unites'][cle] = {'empreinte': empreinte, 'reponse': reponse}
+        avancer('diapos', k + 1, len(rep.parties) + 1)
         _ecrire(session, commande, 'analyse_partiel', dossier / 'analyse.partiel.json', partiel)
         return 'suite'
 
@@ -150,6 +165,7 @@ def etape(session: Session, commande: Commande) -> str:
         reponse = demander(ia, consigne_fixes(commande.langue, budgets), entree, SCHEMA_FIXES,
                            journal=_noter(session, commande, 'fixes'), verifier=verifier_fixes(plan, anonyme, budgets))
         partiel['unites']['fixes'] = {'empreinte': empreinte, 'reponse': reponse}
+        avancer('diapos', len(rep.parties) + 1, len(rep.parties) + 1)
         _ecrire(session, commande, 'analyse_partiel', dossier / 'analyse.partiel.json', partiel)
         return 'suite'
 
@@ -170,3 +186,24 @@ def etape(session: Session, commande: Commande) -> str:
 
 def _empreinte(valeur) -> str:
     return hashlib.sha256(json.dumps(valeur, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()[:16]
+
+
+def accepter_ecart(session: Session, commande: Commande) -> bool:
+    """L'étudiant accepte le nombre de diapos que permet son document : l'analyse reprend.
+    False si la commande n'attend pas ce choix (déjà accepté, autre état)."""
+    analyse_f = _fichier(session, commande, 'analyse')
+    if analyse_f is None or commande.statut != StatutCommande.en_analyse or commande.refus:
+        return False
+    chemin = Path(analyse_f.chemin)
+    resultat = json.loads(chemin.read_text(encoding='utf-8'))
+    if resultat.get('en_attente') != 'ecart':
+        return False
+    resultat.pop('en_attente')
+    resultat['ecart_accepte'] = True
+    _ecrire(session, commande, 'analyse', chemin, resultat)
+    deja = session.scalar(select(Tache.id).where(
+        Tache.commande_id == commande.id, Tache.type == 'analyser',
+        Tache.etat.in_((EtatTache.attente, EtatTache.en_cours))).limit(1))
+    if deja is None:
+        ajouter_tache(session, 'analyser', commande_id=commande.id)
+    return True

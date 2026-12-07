@@ -281,3 +281,39 @@ def test_chiffre_douteux_n_echoue_pas(session_test, commande, monkeypatch):
     assert [a['type'] for a in alertes].count('chiffre_inconnu') == 4
     session_test.refresh(commande)
     assert commande.statut == StatutCommande.plan_pret
+
+
+def test_avancement_ecrit(session_test, commande, monkeypatch):
+    installer(monkeypatch, IAJuste())
+    executer_une(session_test)
+    a = fichier(session_test, commande, 'analyse_partiel')['avancement']
+    assert a == {'etape': 'resume', 'fait': 1, 'total': 4, 'parties': 3}
+    jusqu_au_bout(session_test)
+    assert fichier(session_test, commande, 'analyse_partiel')['avancement'] == {
+        'etape': 'diapos', 'fait': 4, 'total': 4, 'parties': 3}
+
+
+def test_ecart_arrete_avant_l_ia(session_test, commande, monkeypatch):
+    ia = installer(monkeypatch, IAJuste())
+    commande.nb_diapos = 30
+    session_test.commit()
+    jusqu_au_bout(session_test)
+    assert ia.recus == []  # rien n'est dépensé avant le choix de l'étudiant
+    r = fichier(session_test, commande, 'analyse')
+    assert r['en_attente'] == 'ecart' and r['ecart']['demande'] == 30 and r['ecart']['possible'] < 30
+
+
+def test_ecart_accepte_va_jusqu_au_plan_pret(session_test, commande, monkeypatch):
+    from moteur.analyse import accepter_ecart
+    installer(monkeypatch, IAJuste())
+    commande.nb_diapos = 30
+    session_test.commit()
+    jusqu_au_bout(session_test)
+    assert accepter_ecart(session_test, commande) is True
+    session_test.commit()
+    assert accepter_ecart(session_test, commande) is False  # un 2e clic ne relance rien
+    assert len(en_attente(session_test, commande)) == 1
+    jusqu_au_bout(session_test)
+    session_test.refresh(commande)
+    assert commande.statut == StatutCommande.plan_pret
+    assert fichier(session_test, commande, 'analyse')['ecart']['demande'] == 30
