@@ -2,7 +2,9 @@
 // Le site redemande l'état au serveur toutes les 3 secondes ; rien n'avance sans travail réel.
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { CommandeFermee, CommandeIntrouvable, HorsLigne, MESSAGE_SERVEUR, continuerAnalyse, lireAnalyse } from './api.js'
+import {
+  CommandeFermee, CommandeIntrouvable, HorsLigne, MESSAGE_SERVEUR, abandonnerAnalyse, continuerAnalyse, lireAnalyse,
+} from './api.js'
 
 export const INTERVALLE = 3000
 const WHATSAPP = 'https://wa.me/2250767998373'
@@ -22,6 +24,7 @@ function Suivi({ code }) {
   const naviguer = useNavigate()
   const [etat, setEtat] = useState(null)
   const [horsLigne, setHorsLigne] = useState(false)
+  const [erreurLecture, setErreurLecture] = useState('')
   const [alerte, setAlerte] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [copie, setCopie] = useState(false)
@@ -35,13 +38,14 @@ function Suivi({ code }) {
       try {
         const r = await lireAnalyse(code)
         if (fini) return
-        setEtat(r); setHorsLigne(false)
+        setEtat(r); setHorsLigne(false); setErreurLecture('')
         if (r.etat === 'non_lancee') { naviguer('/creer/style', { replace: true }); return }
         if (r.etat === 'pret' || r.etat === 'echec' || r.etat === 'trop_pauvre') return  // plus rien ne bougera
       } catch (e) {
         if (fini) return
         if (e instanceof CommandeIntrouvable) { naviguer('/creer', { replace: true }); return }
         setHorsLigne(e instanceof HorsLigne)
+        setErreurLecture(e instanceof HorsLigne ? '' : e.message || MESSAGE_SERVEUR)  // on réessaie quand même
       }
       if (!fini) minuteur = setTimeout(lire, INTERVALLE)
     }
@@ -62,7 +66,8 @@ function Suivi({ code }) {
     relire.current()
   }
 
-  function nouveauDocument() {
+  async function nouveauDocument() {
+    if (etat?.etat === 'ecart') await abandonnerAnalyse(code).catch(() => {})  // ne compte plus dans la limite
     sessionStorage.removeItem('axi_commande')
     naviguer('/creer')
   }
@@ -83,7 +88,7 @@ function Suivi({ code }) {
   )
 
   let corps
-  if (!etat) corps = <p className="chapo" role="status">Chargement…</p>
+  if (!etat) corps = erreurLecture ? null : <p className="chapo" role="status">Chargement…</p>
   else if (etat.etat === 'file') {
     const prochain = heure(etat.prochain_essai)
     corps = (
@@ -149,6 +154,7 @@ function Suivi({ code }) {
           <h1 className="titre-ecran anton" id="t-analyse">On lit ton document</h1>
           <p className="chapo">Compte quelques minutes. Tu peux fermer cette page : ton code te ramène ici.</p>
           {horsLigne ? <div className="alerte info" role="status"><span className="ico">i</span><div><b>Pas de connexion avec le serveur.</b>On réessaie tout seul toutes les 3 secondes.</div></div> : null}
+          {erreurLecture ? <div className="alerte erreur" role="alert"><span className="ico">!</span><div>{erreurLecture} On réessaie tout seul.</div></div> : null}
           {alerte ? <div className="alerte erreur" role="alert"><span className="ico">!</span><div>{alerte}</div></div> : null}
           {corps}
         </div>

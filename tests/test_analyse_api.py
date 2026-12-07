@@ -111,3 +111,27 @@ def test_continuer_une_seule_fois(client, faire, fabrique_test):
         assert len(taches) == 1
     assert lire(client).json()['etat'] == 'en_cours'
     assert client.post('/api/commandes/AXI-NONE-NONE-NONE/analyse/continuer').status_code == 404
+
+
+def test_trop_pauvre_en_echec_reste_trop_pauvre(client, faire):
+    faire(statut=StatutCommande.echec, refus='trop_pauvre')
+    assert lire(client).json()['etat'] == 'trop_pauvre'
+
+
+def test_abandonner_l_ecart(client, faire, fabrique_test):
+    ident = faire(analyse={'en_attente': 'ecart', 'ecart': {'demande': 20, 'possible': 14}})
+    assert client.post(f'/api/commandes/{CODE}/analyse/abandonner').status_code == 200
+    with fabrique_test() as s:
+        c = s.get(Commande, ident)
+        assert c.statut == StatutCommande.echec and c.refus == 'abandon'  # ne compte plus dans la limite
+    assert client.post(f'/api/commandes/{CODE}/analyse/abandonner').status_code == 409
+
+
+def test_continuer_ne_reste_pas_bloque(client, faire, fabrique_test):
+    import time
+    ident = faire(analyse={'en_attente': 'ecart', 'ecart': {'demande': 20, 'possible': 14}})
+    with fabrique_test() as autre:  # le travailleur tient la commande pendant un appel à l'IA
+        autre.scalar(select(Commande).where(Commande.id == ident).with_for_update())
+        debut = time.monotonic()
+        r = client.post(f'/api/commandes/{CODE}/analyse/continuer')
+        assert r.status_code == 409 and time.monotonic() - debut < 5

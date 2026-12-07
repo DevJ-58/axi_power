@@ -197,6 +197,8 @@ def test_trop_pauvre(session_test, commande, monkeypatch, tmp_path):
     assert ia.recus == []
     r = fichier(session_test, commande, 'analyse')
     assert r['trop_pauvre'] is True and r['plan'] is None
+    session_test.refresh(commande)  # en échec : ne compte plus dans la limite des 2 analyses
+    assert commande.statut == StatutCommande.echec and commande.refus == 'trop_pauvre'
 
 
 def test_pas_de_seconde_chaine_quand_une_analyse_tourne(session_test, fabrique_test, commande, monkeypatch):
@@ -317,3 +319,19 @@ def test_ecart_accepte_va_jusqu_au_plan_pret(session_test, commande, monkeypatch
     session_test.refresh(commande)
     assert commande.statut == StatutCommande.plan_pret
     assert fichier(session_test, commande, 'analyse')['ecart']['demande'] == 30
+
+
+def test_ecriture_reessaie_si_le_fichier_est_lu(monkeypatch, tmp_path):
+    # Windows : remplacer un fichier ouvert par la route de suivi échoue un court instant
+    import os
+    vrai, essais = os.replace, []
+
+    def occupe(a, b):
+        essais.append(1)
+        if len(essais) < 3:
+            raise PermissionError('fichier ouvert')
+        vrai(a, b)
+    monkeypatch.setattr(analyse.os, 'replace', occupe)
+    monkeypatch.setattr(analyse.time, 'sleep', lambda s: None)
+    analyse._remplacer(tmp_path / 'a.tmp', tmp_path / 'a.json') if (tmp_path / 'a.tmp').write_text('{}') else None
+    assert (tmp_path / 'a.json').read_text() == '{}' and len(essais) == 3

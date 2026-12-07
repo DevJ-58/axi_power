@@ -9,6 +9,7 @@ anonymisés et la table ; les vrais noms ne sont remis que dans soutenance.json.
 import hashlib
 import json
 import os
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -49,11 +50,23 @@ def _ecrire(session: Session, commande: Commande, role: str, chemin: Path, conte
     """Écriture complète puis remplacement : jamais de fichier à moitié écrit."""
     temporaire = chemin.with_suffix('.tmp')
     temporaire.write_text(json.dumps(contenu, ensure_ascii=False), encoding='utf-8')
-    os.replace(temporaire, chemin)
+    _remplacer(temporaire, chemin)
     if _fichier(session, commande, role) is None:
         session.add(Fichier(commande_id=commande.id, role=role, chemin=str(chemin),
                             supprimer_le=datetime.now(UTC) + CONSERVATION))
         session.flush()
+
+
+def _remplacer(temporaire: Path, chemin: Path, essais: int = 40) -> None:
+    """Sous Windows, remplacer un fichier que la route de suivi lit à cet instant échoue : on réessaie."""
+    for essai in range(essais):
+        try:
+            os.replace(temporaire, chemin)
+            return
+        except PermissionError:
+            if essai == essais - 1:
+                raise
+            time.sleep(0.05)
 
 
 def _noter(session: Session, commande: Commande, etape: str):
@@ -86,6 +99,8 @@ def etape(session: Session, commande: Commande) -> str:
         _ecrire(session, commande, 'analyse', dossier / 'analyse.json',
                 {**entete, 'trop_pauvre': True, 'trame': None, 'ecart': None, 'parties': [], 'plan': None,
                  'table': table})
+        # rien à faire sans inventer : la commande est close et ne compte plus dans la limite des analyses
+        commande.statut, commande.refus = StatutCommande.echec, 'trop_pauvre'
         return 'arret'
     analyse_f = _fichier(session, commande, 'analyse')
     resultat = json.loads(Path(analyse_f.chemin).read_text(encoding='utf-8')) if analyse_f else None
@@ -206,4 +221,16 @@ def accepter_ecart(session: Session, commande: Commande) -> bool:
         Tache.etat.in_((EtatTache.attente, EtatTache.en_cours))).limit(1))
     if deja is None:
         ajouter_tache(session, 'analyser', commande_id=commande.id)
+    return True
+
+
+def abandonner_ecart(session: Session, commande: Commande) -> bool:
+    """L'étudiant renvoie un document complété : cette commande est close (elle ne compte plus dans la limite)."""
+    analyse_f = _fichier(session, commande, 'analyse')
+    if analyse_f is None or commande.statut != StatutCommande.en_analyse or commande.refus:
+        return False
+    resultat = json.loads(Path(analyse_f.chemin).read_text(encoding='utf-8'))
+    if resultat.get('en_attente') != 'ecart':
+        return False
+    commande.statut, commande.refus = StatutCommande.echec, 'abandon'
     return True

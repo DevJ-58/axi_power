@@ -108,3 +108,9 @@ export async function continuerAnalyse(code) {
   if (reponse.status === 409 && contenu.message) throw new CommandeFermee(contenu.message)
   throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
 }
+
+// Document trop court : l'étudiant renvoie un document complété ; cette commande est close.
+export async function abandonnerAnalyse(code) {
+  const reponse = await appeler(`/api/commandes/${encodeURIComponent(code)}/analyse/abandonner`, { method: 'POST' })
+  if (!reponse.ok && reponse.status !== 409 && reponse.status !== 404) throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
+}

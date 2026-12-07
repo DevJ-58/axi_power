@@ -83,3 +83,18 @@ test('commande introuvable : retour à l\'écran 1', async () => {
   ouvrir()
   expect(await screen.findByRole('heading', { name: 'Ton document', level: 1 })).toBeInTheDocument()
 })
+
+test('erreur du serveur : un message au lieu de « Chargement » sans fin', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => reponse(500, {})))
+  ouvrir()
+  expect(await screen.findByText(/Le serveur n'a pas pu traiter ta demande/)).toBeInTheDocument()
+})
+
+test('document trop court : renvoyer un document abandonne cette commande', async () => {
+  const fetch = serveur({ etat: 'ecart', code: CODE, nb_diapos: 20, ecart: { demande: 20, possible: 14 } })
+  ouvrir()
+  await screen.findByText('Ton document est trop court pour 20 diapos.')
+  fireEvent.click(bouton('Envoyer un document complété'))
+  await screen.findByRole('heading', { name: 'Ton document', level: 1 })
+  expect(fetch.mock.calls.some(([url, o]) => o?.method === 'POST' && url.endsWith('/analyse/abandonner'))).toBe(true)
+})

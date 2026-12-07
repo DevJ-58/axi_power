@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select, text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from extraction.refus import FichierRefuse
@@ -25,6 +25,7 @@ from serveur.style import InfosManquantes, enregistrer_style, verifier_prete_pou
 MARGE_MULTIPART = 64 * 1024  # en-têtes du formulaire autour du fichier
 ROUTE_INFOS = re.compile(r'^/api/commandes/[^/]+/informations$')
 INTROUVABLE = {'message': 'Commande introuvable.'}
+RIEN_A_CHOISIR = "Rien à choisir : ton analyse suit son cours."
 SANS_TAILLE = "Envoi refusé : sa taille doit être annoncée. Réessaie depuis le site."
 
 
@@ -198,17 +199,29 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
             return JSONResponse(INTROUVABLE, status_code=404)
         return etat
 
-    @app.post('/api/commandes/{code}/analyse/continuer')
-    def continuer_analyse(code: str, session: Session = Depends(_session)):
-        from moteur.analyse import accepter_ecart
+    def choix_ecart(code: str, session: Session, action) -> JSONResponse | None:
         commande = commande_active(session, code)
         if commande is None:
             return JSONResponse(INTROUVABLE, status_code=404)
-        session.refresh(commande, with_for_update=True)  # deux clics en même temps : un seul relance
-        if not accepter_ecart(session, commande):
+        try:  # deux clics : un seul passe ; le travailleur tient la commande : on n'attend pas son appel à l'IA
+            session.refresh(commande, with_for_update={'nowait': True})
+        except OperationalError:
             session.rollback()
-            return JSONResponse({'message': "Rien à continuer : ton analyse suit son cours."}, status_code=409)
+            return JSONResponse({'message': RIEN_A_CHOISIR}, status_code=409)
+        if not action(session, commande):
+            session.rollback()
+            return JSONResponse({'message': RIEN_A_CHOISIR}, status_code=409)
         session.commit()
-        return {'continue': True}
+        return None
+
+    @app.post('/api/commandes/{code}/analyse/continuer')
+    def continuer_analyse(code: str, session: Session = Depends(_session)):
+        from moteur.analyse import accepter_ecart
+        return choix_ecart(code, session, accepter_ecart) or {'continue': True}
+
+    @app.post('/api/commandes/{code}/analyse/abandonner')
+    def abandonner_analyse(code: str, session: Session = Depends(_session)):
+        from moteur.analyse import abandonner_ecart
+        return choix_ecart(code, session, abandonner_ecart) or {'abandonne': True}
 
     return app
