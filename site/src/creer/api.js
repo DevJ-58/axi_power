@@ -114,3 +114,43 @@ export async function abandonnerAnalyse(code) {
   const reponse = await appeler(`/api/commandes/${encodeURIComponent(code)}/analyse/abandonner`, { method: 'POST' })
   if (!reponse.ok && reponse.status !== 409 && reponse.status !== 404) throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
 }
+
+// Écran 5 « Vérifie ton plan ». Chaque écriture renvoie le plan à jour ; 422 → erreurs par champ,
+// 409 → message (plan changé ailleurs, validé, dernière diapo…), 404 → commande ou diapo introuvable.
+const enc = encodeURIComponent
+
+async function lirePlanOu(reponse) {
+  if (reponse.ok) return reponse.json()
+  const contenu = await reponse.json().catch(() => ({}))
+  if (reponse.status === 422 && contenu.erreurs) throw new ErreursChamps(contenu.erreurs)
+  if (reponse.status === 409 && contenu.message) throw new CommandeFermee(contenu.message)
+  if (reponse.status === 404) throw new CommandeIntrouvable()
+  throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
+}
+
+async function ecrirePlan(code, suite, methode, corps) {
+  const options = { method: methode, headers: { 'Content-Type': 'application/json' } }
+  if (corps !== undefined) options.body = JSON.stringify(corps)
+  return lirePlanOu(await appeler(`/api/commandes/${enc(code)}/plan${suite}`, options))
+}
+
+export async function lireFormes() {
+  const reponse = await appeler('/api/formes', { headers: { Accept: 'application/json' } })
+  if (!reponse.ok) throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
+  return reponse.json()
+}
+
+export async function lirePlan(code) {
+  return lirePlanOu(await appeler(`/api/commandes/${enc(code)}/plan`, { headers: { Accept: 'application/json' } }))
+}
+
+export const enregistrerDiapo = (code, id, version, diapo) => ecrirePlan(code, `/diapos/${enc(id)}`, 'PUT', { version, diapo })
+export const supprimerDiapo = (code, id, version) => ecrirePlan(code, `/diapos/${enc(id)}?version=${version}`, 'DELETE')
+export const ordonnerPlan = (code, version, parties) => ecrirePlan(code, '/ordre', 'PUT', { version, parties })
+export const enregistrerPartie = (code, k, version, champs) => ecrirePlan(code, `/parties/${k}`, 'PUT', { version, ...champs })
+export const enregistrerConclusion = (code, version, conclusion) => ecrirePlan(code, '/conclusion', 'PUT', { version, conclusion })
+export const enregistrerNotesFixes = (code, version, notes) => ecrirePlan(code, '/notes-fixes', 'PUT', { version, notes_fixes: notes })
+export const revenirPlan = (code, version) => ecrirePlan(code, '/revenir', 'POST', { version })
+export const validerPlan = (code, version) => ecrirePlan(code, '/valider', 'POST', { version })
+export const rouvrirPlan = code => ecrirePlan(code, '/rouvrir', 'POST')
+export const urlImage = (code, nom) => `/api/commandes/${enc(code)}/images/${enc(nom)}`
