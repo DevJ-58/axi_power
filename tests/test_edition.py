@@ -172,9 +172,9 @@ def test_preparer_garde_pages_et_remet_la_legende(plan):
 
 def test_partie_conclusion_notes_fixes():
     doc = document()
-    assert edition.erreurs_partie({'titre': 'x' * 71, 'accroche': ''}) == {'titre': edition.erreurs_partie(
-        {'titre': 'x' * 71, 'accroche': ''})['titre']}
-    assert 'titre' in edition.erreurs_partie({'titre': ' ', 'accroche': ''})
+    assert edition.erreurs_partie({'titre': 'x' * 71, 'accroche': ''}, doc) == {'titre': edition.erreurs_partie(
+        {'titre': 'x' * 71, 'accroche': ''}, doc)['titre']}
+    assert 'titre' in edition.erreurs_partie({'titre': ' ', 'accroche': ''}, doc)
     assert edition.erreurs_conclusion({'phrase': 'Fin.', 'bilan': ['a'] * 5, 'perspectives': []}, doc)
     assert 'chiffres' in edition.erreurs_conclusion({'phrase': 'Gain de 37 %.', 'bilan': [], 'perspectives': []}, doc)
     assert edition.erreurs_conclusion({'phrase': 'On perd 40 %.', 'bilan': [], 'perspectives': []}, doc) == {}
@@ -215,3 +215,38 @@ def test_formes_decrites():
                                    'tableau', 'graphique', 'texte_image', 'galerie'}
     puces = edition.FORMES['points_cles'][0]
     assert puces['cle'] == 'puces' and (puces['min'], puces['max']) == (2, 5)
+
+
+def test_tableau_et_graphique_inchanges_hors_pages_acceptes(plan):
+    """Les cellules viennent du document : inchangées, elles ne sont pas recontrôlées (même hors des pages)."""
+    origine = diapo(plan, 'd3')
+    origine['pages'] = [4]  # le tableau est page 2, l'IA a cité la page 4
+    origine['lignes'] = [['Mois', 'Débit'], ['Janvier', '12,50'], ['Février', '135']]
+    d = copy.deepcopy(origine)
+    d['titre'] = 'Le débit mesuré'
+    assert edition.erreurs_diapo(d, origine, document(), permises(0)) == {}
+    d['lignes'][1][1] = '777'
+    assert '777' in edition.erreurs_diapo(d, origine, document(), permises(0))['chiffres']
+    g = diapo(plan, 'd4')
+    g['pages'], g['valeurs'] = [4], [12.5, 135.0, 150.0]
+    d = copy.deepcopy(g)
+    assert edition.erreurs_diapo(d, g, document(), permises(1)) == {}
+    d['valeurs'][0] = 888
+    assert '888' in edition.erreurs_diapo(d, g, document(), permises(1))['chiffres']
+
+
+def test_chiffre_entre_crochets_controle(plan):
+    d = copy.deepcopy(diapo(plan, 'd1'))
+    d['notes'] = 'Un rendement de [87 %].'
+    assert '87' in edition.erreurs_diapo(d, diapo(plan, 'd1'), document(), permises(0))['chiffres']
+
+
+def test_titre_de_partie_controle_les_chiffres():
+    assert 'chiffres' in edition.erreurs_partie({'titre': 'Un gain de 73 %', 'accroche': ''}, document())
+    assert edition.erreurs_partie({'titre': 'Perdre 40 %', 'accroche': ''}, document()) == {}
+
+
+def test_legende_trop_longue_retiree(plan):
+    origine = diapo(plan, 'd5')
+    longue = [{'nom': 'img1.png', 'page': 3, 'legende': 'x' * 80}]
+    assert 'legende' not in edition.preparer_diapo(copy.deepcopy(origine), origine, longue)

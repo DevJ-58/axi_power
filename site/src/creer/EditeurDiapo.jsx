@@ -185,10 +185,8 @@ function Champ({ ch, diapo, prefixe, onChange, erreurs, code, images }) {
                 <input id={`${id}-c${i}`} value={c ?? ''} onChange={e => changer(['categories', i], e.target.value)} />
                 <Erreur erreurs={erreurs} chemin={`categories.${i}`} /></div>
               <div className="champ"><label htmlFor={`${id}-v${i}`}>Valeur {i + 1}</label>
-                <input id={`${id}-v${i}`} inputMode="decimal" value={vals[i] ?? ''} onChange={e => {
-                  const brut = e.target.value.replace(',', '.')
-                  changer(['valeurs', i], brut.trim() !== '' && !Number.isNaN(Number(brut)) ? Number(brut) : e.target.value)
-                }} /></div>
+                <input id={`${id}-v${i}`} inputMode="decimal" value={vals[i] ?? ''}
+                  onChange={e => changer(['valeurs', i], e.target.value)} /></div>
             </div>
           ))}
           {cats.length > 2 && <button type="button" className="lien" onClick={() => onChange({

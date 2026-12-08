@@ -13,6 +13,16 @@ import {
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 const copier = v => JSON.parse(JSON.stringify(v))
 
+// Les valeurs d'un graphique restent du texte pendant la saisie (« 12. ») : converties à l'envoi.
+function versServeur(diapo) {
+  if (diapo.type !== 'graphique' || !Array.isArray(diapo.valeurs)) return diapo
+  return { ...diapo, valeurs: diapo.valeurs.map(v => {
+    if (typeof v !== 'string') return v
+    const brut = v.trim().replace(',', '.')
+    return brut !== '' && !Number.isNaN(Number(brut)) ? Number(brut) : v
+  }) }
+}
+
 export default function EcranPlan() {
   const code = sessionStorage.getItem('axi_commande')
   if (!code) return <Navigate to="/creer" replace />
@@ -115,7 +125,12 @@ function Plan({ code }) {
         const notes = copier(p.notes_fixes)
         if ((notes.intercalaires?.[k - 1] ?? '') !== brouillon.note) {
           notes.intercalaires = p.parties.map((_, i) => (i === k - 1 ? brouillon.note : notes.intercalaires?.[i] ?? ''))
-          p = await enregistrerNotesFixes(code, p.version, notes)
+          try {
+            p = await enregistrerNotesFixes(code, p.version, notes)
+          } catch (e) {
+            setPlan(p) // la partie est enregistrée : la version suit, le brouillon reste pour corriger la note
+            throw e
+          }
         }
         return p
       }, 'Partie enregistrée.', choix)
@@ -125,7 +140,7 @@ function Plan({ code }) {
     } else if (choix === 'conclusion') {
       ok = await agir(() => enregistrerConclusion(code, v, brouillon), 'Conclusion enregistrée.', choix)
     } else {
-      ok = await agir(() => enregistrerDiapo(code, choix, v, brouillon), 'Diapo enregistrée.', choix)
+      ok = await agir(() => enregistrerDiapo(code, choix, v, versServeur(brouillon)), 'Diapo enregistrée.', choix)
     }
     if (ok && attente) { const cle = attente; setAttente(null); setChoix(cle); setBrouillon(null) }
     return ok
@@ -137,7 +152,7 @@ function Plan({ code }) {
     const parties = plan.parties.map(p => p.diapos.map(d => d.id))
     const ids = parties[k]
     ;[ids[j], ids[j + sens]] = [ids[j + sens], ids[j]]
-    agir(() => ordonnerPlan(code, plan.version, parties), 'Ordre enregistré.', modifie ? choix : undefined)
+    agir(() => ordonnerPlan(code, plan.version, parties), 'Ordre enregistré.')
   }
 
   function deposer(k, depart, arrivee) {
@@ -145,7 +160,7 @@ function Plan({ code }) {
     const parties = plan.parties.map(p => p.diapos.map(d => d.id))
     const [id] = parties[k].splice(depart, 1)
     parties[k].splice(arrivee, 0, id)
-    agir(() => ordonnerPlan(code, plan.version, parties), 'Ordre enregistré.', modifie ? choix : undefined)
+    agir(() => ordonnerPlan(code, plan.version, parties), 'Ordre enregistré.')
   }
 
   if (fermee) {

@@ -123,7 +123,7 @@ class _Controle:
         self.erreurs: dict[str, str] = {}
         self.textes: list[str] = []
 
-    def texte(self, chemin: str, v, limite: int, facultatif: bool = False) -> None:
+    def texte(self, chemin: str, v, limite: int, facultatif: bool = False, chiffres: bool = True) -> None:
         if v is None and facultatif:
             return
         if not isinstance(v, str):
@@ -133,7 +133,8 @@ class _Controle:
             self.erreurs.setdefault(chemin, 'Ce champ ne peut pas être vide.')
         elif len(v) > limite:
             self.erreurs.setdefault(chemin, f'Trop long : {len(v)} caractères pour {limite} au plus.')
-        self.textes.append(v)
+        if chiffres:
+            self.textes.append(v)
 
     def liste(self, chemin: str, v, lo: int, hi: int) -> bool:
         if not isinstance(v, list):
@@ -187,9 +188,10 @@ def _tableau(c: _Controle, d: dict, origine: dict) -> None:
         c.erreurs['lignes'] = f'Le tableau garde l’en-tête et de 1 à {len(ref) - 1} rangées : on n’en ajoute pas.'
     elif not min(2, largeur_ref) <= largeur <= largeur_ref:
         c.erreurs['lignes'] = f'Le tableau garde de 2 à {largeur_ref} colonnes : on n’en ajoute pas.'
+    connues = {x for r in ref for x in r}  # recopiées du document par le code : seules les nouvelles sont contrôlées
     for i, r in enumerate(lignes):
         for j, x in enumerate(r):
-            c.texte(f'lignes.{i}.{j}', x, LIMITES['cellule'], facultatif=True)
+            c.texte(f'lignes.{i}.{j}', x, LIMITES['cellule'], facultatif=True, chiffres=x not in connues)
 
 
 def _graphique(c: _Controle, d: dict, origine: dict) -> None:
@@ -200,12 +202,14 @@ def _graphique(c: _Controle, d: dict, origine: dict) -> None:
         return
     if not min(2, n_ref) <= len(cats) <= n_ref:
         c.erreurs['categories'] = f'Le graphique garde de 2 à {n_ref} rangées : on n’en ajoute pas.'
+    cats_ref = set(origine.get('categories') or [])
+    vals_ref = {float(v) for v in origine.get('valeurs') or [] if _nombre(v)}
     for i, x in enumerate(cats):
-        c.texte(f'categories.{i}', x, LIMITES['cellule'])
+        c.texte(f'categories.{i}', x, LIMITES['cellule'], chiffres=x not in cats_ref)
     for i, v in enumerate(vals):
         if not _nombre(v):
             c.erreurs.setdefault('valeurs', 'Chaque valeur doit être un nombre.')
-        else:
+        elif float(v) not in vals_ref:
             c.textes.append(_ecrit_nombre(v))
     if d.get('forme') not in FORMES_GRAPHIQUE:
         c.erreurs['forme'] = f"Forme parmi {', '.join(FORMES_GRAPHIQUE)}."
@@ -213,7 +217,9 @@ def _graphique(c: _Controle, d: dict, origine: dict) -> None:
 
 def _chiffres(c: _Controle, source_texte: str, pages: str) -> None:
     # un retour à la ligne entre deux textes : « 120 » puis « 135 » ne se lisent pas « 120 135 »
-    manquants = list(dict.fromkeys(absents(SEPARATEUR.join(c.textes), source_texte)))
+    # les crochets ne sont des repères d'anonymisation que dans le texte de l'IA : ici, « [87 %] » est contrôlé
+    ecrit = SEPARATEUR.join(c.textes).replace('[', ' ').replace(']', ' ')
+    manquants = list(dict.fromkeys(absents(ecrit, source_texte)))
     if manquants:
         ou = f'tes pages {pages}' if pages else 'ton document'
         c.erreurs['chiffres'] = f"Vérifie ce chiffre : {', '.join(manquants)}. Il n'est pas écrit dans {ou}."
@@ -258,7 +264,7 @@ def preparer_diapo(diapo: dict, origine: dict, permises: list[dict]) -> dict:
         for cle in cles:
             if diapo.get(cle) is not None:
                 propre[cle] = copy.deepcopy(diapo[cle])
-    legendes = {i['nom']: i['legende'] for i in permises}
+    legendes = {i['nom']: i['legende'] for i in permises if len(i['legende'] or '') <= LIMITES['legende']}
     if forme == 'texte_image':
         if legendes.get(propre.get('image')):
             propre['legende'] = legendes[propre['image']]
@@ -268,10 +274,11 @@ def preparer_diapo(diapo: dict, origine: dict, permises: list[dict]) -> dict:
     return propre
 
 
-def erreurs_partie(partie: dict) -> dict[str, str]:
+def erreurs_partie(partie: dict, doc: DocumentExtrait) -> dict[str, str]:
     c = _Controle()
     c.texte('titre', (partie or {}).get('titre'), LIMITES_PLAN['partie_titre'])
     c.texte('accroche', (partie or {}).get('accroche') or '', LIMITES_PLAN['accroche'], facultatif=True)
+    _chiffres(c, ' '.join(doc.textes_pages), '')
     return c.erreurs
 
 

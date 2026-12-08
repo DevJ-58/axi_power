@@ -10,6 +10,7 @@ const FORMES = {
   formes: {
     points_cles: [{ cle: 'puces', type: 'objets', min: 2, max: 5, champs: [{ cle: 'titre', limite: 22 }, { cle: 'texte', limite: 80 }] }],
     chiffres_cles: [{ cle: 'valeurs', type: 'objets', min: 2, max: 4, champs: [{ cle: 'valeur', limite: 10 }, { cle: 'libelle', limite: 60 }] }],
+    graphique: [{ cle: 'donnees', type: 'graphique', limite: 24 }],
   },
   limites: { titre: 70 },
 }
@@ -155,4 +156,46 @@ test('valider mène à l’aperçu, en haut de la page', async () => {
   expect(await screen.findByRole('heading', { name: 'Ton aperçu' })).toBeInTheDocument()
   expect(monter).toHaveBeenLastCalledWith(0, 0)
   expect(monter.mock.calls.length).toBeGreaterThan(1)
+})
+
+test('déplacer une autre diapo garde les changements non enregistrés', async () => {
+  serveur()
+  ouvrir()
+  fireEvent.change(await screen.findByLabelText('Puce 1, texte'), { target: { value: 'Mon texte à moi' } })
+  fireEvent.click(bouton('Monter « Les chiffres »'))
+  await screen.findByText('Ordre enregistré.')
+  expect(screen.getByLabelText('Puce 1, texte')).toHaveValue('Mon texte à moi')
+  expect(bouton('Enregistrer')).toBeEnabled()
+})
+
+test('partie : si la note est refusée, la version suit et le texte reste', async () => {
+  let n = 0
+  const fetch = serveur(plan(), (url) => {
+    n += 1
+    if (url.endsWith('/notes-fixes')) return reponse(422, { erreurs: { 'intercalaires.0': 'Vérifie ce chiffre : 73.' } })
+    return reponse(200, plan({ version: 1 + n }))
+  })
+  ouvrir()
+  fireEvent.click((await screen.findAllByRole('button', { name: /Titre et accroche de la partie/ }))[0])
+  fireEvent.change(screen.getByLabelText('Tes notes d’orateur pour l’intercalaire'), { target: { value: 'Un gain de 73 %' } })
+  fireEvent.click(bouton('Enregistrer'))
+  expect(await screen.findByText('Vérifie ce chiffre : 73.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Tes notes d’orateur pour l’intercalaire')).toHaveValue('Un gain de 73 %')
+  fireEvent.click(bouton('Enregistrer'))
+  await vi.waitFor(() => expect(ecritures(fetch).length).toBe(4))
+  expect(JSON.parse(ecritures(fetch)[2][1].body).version).toBe(2)
+})
+
+test('graphique : une valeur décimale se tape et part en nombre', async () => {
+  const graphique = { id: 'd9', type: 'graphique', titre: 'Débit', notes: '', pages: [2], source: 'p. 2', forme: 'colonnes',
+    categories: ['Janvier', 'Février'], valeurs: [120, 135], serie: 'Débit' }
+  const fetch = serveur(plan({ alertes: [], parties: [{ titre: 'Le constat', accroche: '', images: [], diapos: [graphique] }] }))
+  ouvrir()
+  const champ = await screen.findByLabelText('Valeur 1')
+  fireEvent.change(champ, { target: { value: '12.' } })
+  expect(champ).toHaveValue('12.')
+  fireEvent.change(champ, { target: { value: '12,5' } })
+  fireEvent.click(bouton('Enregistrer'))
+  await screen.findByText('Diapo enregistrée.')
+  expect(JSON.parse(ecritures(fetch)[0][1].body).diapo.valeurs).toEqual([12.5, 135])
 })

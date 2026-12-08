@@ -195,7 +195,7 @@ def modifier_partie(k: int, corps):
         if not 1 <= k <= len(ctx.plan['parties']):
             raise PlanRefuse(404, PARTIE_INTROUVABLE)
         champs = {'titre': corps.get('titre'), 'accroche': corps.get('accroche') or ''}
-        erreurs = edition.erreurs_partie(champs)
+        erreurs = edition.erreurs_partie(champs, ctx.doc)
         if erreurs:
             raise PlanRefuse(422, erreurs=erreurs)
         ctx.plan['parties'][k - 1].update(champs)
