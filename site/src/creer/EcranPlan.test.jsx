@@ -144,3 +144,15 @@ test('plan validé : bouton Modifier mon plan', async () => {
   expect(ecritures(fetch)[0][0]).toBe(`/api/commandes/${CODE}/plan/rouvrir`)
   expect(within(document.body).queryByRole('button', { name: 'Modifier mon plan' })).toBeNull()
 })
+
+test('valider mène à l’aperçu, en haut de la page', async () => {
+  serveur(plan({ alertes: [], parties: plan().parties.map(p => ({ ...p, diapos: p.diapos.map(({ bloquee, ...d }) => d) })) }),
+    () => reponse(200, plan({ valide: true, version: 2 })))
+  const monter = vi.fn()
+  window.scrollTo = monter
+  ouvrir()
+  fireEvent.click(await screen.findByRole('button', { name: 'Valider et voir l’aperçu' }))
+  expect(await screen.findByRole('heading', { name: 'Ton aperçu' })).toBeInTheDocument()
+  expect(monter).toHaveBeenLastCalledWith(0, 0)
+  expect(monter.mock.calls.length).toBeGreaterThan(1)
+})

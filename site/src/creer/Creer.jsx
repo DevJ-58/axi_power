@@ -33,10 +33,8 @@ export default function Creer() {
   const suivi = hash === '#suivi'
   const pas = suivi ? 0 : pathname.endsWith('/informations') ? 2 : pathname.endsWith('/style') ? 3 : pathname.endsWith('/analyse') || pathname.endsWith('/plan') ? 4 : pathname.endsWith('/apercu') ? 5 : 1
 
-  useEffect(() => {
-    document.title = 'axi_power — créer ma soutenance'
-    window.scrollTo?.(0, 0)
-  }, [])
+  useEffect(() => { document.title = 'axi_power — créer ma soutenance' }, [])
+  useEffect(() => { window.scrollTo?.(0, 0) }, [pathname]) // chaque étape commence en haut de la page
 
   return (
     <div className="site-parcours">
