@@ -3,6 +3,7 @@ import { Link, Route, Routes, useLocation } from 'react-router-dom'
 import EcranAnalyse from './EcranAnalyse.jsx'
 import EcranEnvoi from './EcranEnvoi.jsx'
 import EcranInfos from './EcranInfos.jsx'
+import EcranPlan from './EcranPlan.jsx'
 import EcranStyle from './EcranStyle.jsx'
 import './creer.css'
 
@@ -30,12 +31,10 @@ function EnConstruction({ titre }) {
 export default function Creer() {
   const { pathname, hash } = useLocation()
   const suivi = hash === '#suivi'
-  const pas = suivi ? 0 : pathname.endsWith('/informations') ? 2 : pathname.endsWith('/style') ? 3 : pathname.endsWith('/analyse') || pathname.endsWith('/plan') ? 4 : 1
+  const pas = suivi ? 0 : pathname.endsWith('/informations') ? 2 : pathname.endsWith('/style') ? 3 : pathname.endsWith('/analyse') || pathname.endsWith('/plan') ? 4 : pathname.endsWith('/apercu') ? 5 : 1
 
-  useEffect(() => {
-    document.title = 'axi_power — créer ma soutenance'
-    window.scrollTo?.(0, 0)
-  }, [])
+  useEffect(() => { document.title = 'axi_power — créer ma soutenance' }, [])
+  useEffect(() => { window.scrollTo?.(0, 0) }, [pathname]) // chaque étape commence en haut de la page
 
   return (
     <div className="site-parcours">
@@ -59,7 +58,8 @@ export default function Creer() {
               <Route path="informations" element={<EcranInfos />} />
               <Route path="style" element={<EcranStyle />} />
               <Route path="analyse" element={<EcranAnalyse />} />
-              <Route path="plan" element={<EnConstruction titre="Ton plan" />} />
+              <Route path="plan" element={<EcranPlan />} />
+              <Route path="apercu" element={<EnConstruction titre="Ton aperçu" />} />
             </Routes>
           )}
         </div>

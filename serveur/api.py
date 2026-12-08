@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
@@ -19,6 +19,7 @@ from serveur.informations import (LOGO_MAX, MESSAGES_CHAMPS, CommandeFermee, Log
                                   enregistrer_informations, preparer_logo, verifier_informations,
                                   verifier_ouverte)
 from serveur.modeles import Commande, Journal, Tarif
+from serveur import plan as plan_modifiable
 from serveur.suivi_analyse import commande_active, etat_analyse
 from serveur.style import InfosManquantes, enregistrer_style, verifier_prete_pour_style, verifier_style
 
@@ -223,5 +224,70 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
     def abandonner_analyse(code: str, session: Session = Depends(_session)):
         from moteur.analyse import abandonner_ecart
         return choix_ecart(code, session, abandonner_ecart) or {'abandonne': True}
+
+    def _plan(session: Session, faire) -> JSONResponse | dict:
+        try:
+            return faire()
+        except plan_modifiable.PlanRefuse as e:
+            session.rollback()
+            return JSONResponse(e.corps(), status_code=e.statut)
+
+    def _ecrire_plan(code: str, session: Session, corps, action) -> JSONResponse | dict:
+        return _plan(session, lambda: plan_modifiable.ecrire(session, code, corps, action))
+
+    @app.get('/api/formes')
+    def formes():
+        from moteur.edition import COMMUNS, FORMES, LIMITES_PLAN
+        from moteur.formes import LIMITES
+        return {'formes': FORMES, 'communs': COMMUNS, 'limites': {**LIMITES, **LIMITES_PLAN}}
+
+    @app.get('/api/commandes/{code}/plan')
+    def lire_plan(code: str, session: Session = Depends(_session)):
+        return _plan(session, lambda: plan_modifiable.lire(session, code))
+
+    @app.put('/api/commandes/{code}/plan/diapos/{ident}')
+    def modifier_diapo(code: str, ident: str, corps: object = Depends(_corps_json),
+                       session: Session = Depends(_session)):
+        return _ecrire_plan(code, session, corps, plan_modifiable.modifier_diapo(ident, corps or {}))
+
+    @app.delete('/api/commandes/{code}/plan/diapos/{ident}')
+    def supprimer_diapo(code: str, ident: str, version: int | None = None, session: Session = Depends(_session)):
+        return _ecrire_plan(code, session, {'version': version}, plan_modifiable.supprimer_diapo(ident))
+
+    @app.put('/api/commandes/{code}/plan/ordre')
+    def ordonner_plan(code: str, corps: object = Depends(_corps_json), session: Session = Depends(_session)):
+        return _ecrire_plan(code, session, corps, plan_modifiable.ordonner(corps or {}))
+
+    @app.put('/api/commandes/{code}/plan/parties/{k}')
+    def modifier_partie(code: str, k: int, corps: object = Depends(_corps_json),
+                        session: Session = Depends(_session)):
+        return _ecrire_plan(code, session, corps, plan_modifiable.modifier_partie(k, corps or {}))
+
+    @app.put('/api/commandes/{code}/plan/conclusion')
+    def modifier_conclusion(code: str, corps: object = Depends(_corps_json), session: Session = Depends(_session)):
+        return _ecrire_plan(code, session, corps, plan_modifiable.modifier_conclusion(corps or {}))
+
+    @app.put('/api/commandes/{code}/plan/notes-fixes')
+    def modifier_notes_fixes(code: str, corps: object = Depends(_corps_json), session: Session = Depends(_session)):
+        return _ecrire_plan(code, session, corps, plan_modifiable.modifier_notes_fixes(corps or {}))
+
+    @app.post('/api/commandes/{code}/plan/revenir')
+    def revenir_plan(code: str, corps: object = Depends(_corps_json), session: Session = Depends(_session)):
+        return _ecrire_plan(code, session, corps, plan_modifiable.revenir)
+
+    @app.post('/api/commandes/{code}/plan/valider')
+    def valider_plan(code: str, corps: object = Depends(_corps_json), session: Session = Depends(_session)):
+        return _ecrire_plan(code, session, corps, plan_modifiable.valider)
+
+    @app.post('/api/commandes/{code}/plan/rouvrir')
+    def rouvrir_plan(code: str, session: Session = Depends(_session)):
+        return _plan(session, lambda: plan_modifiable.rouvrir(session, code))
+
+    @app.get('/api/commandes/{code}/images/{nom}')
+    def image(code: str, nom: str, session: Session = Depends(_session)):
+        try:
+            return FileResponse(plan_modifiable.chemin_image(session, code, nom))
+        except plan_modifiable.PlanRefuse as e:
+            return JSONResponse(e.corps(), status_code=e.statut)
 
     return app

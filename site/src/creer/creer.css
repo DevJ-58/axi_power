@@ -181,3 +181,52 @@ body.etat-hors-ligne .site-parcours .hors-ligne{display:block}
 .site-parcours .grand-code b{display:block;font:400 clamp(28px,6cqi,52px)/1.05 Anton,sans-serif;letter-spacing:.04em;margin:8px 0 14px;overflow-wrap:anywhere}
 .site-parcours .grand-code p{font-size:14px;color:rgba(255,255,255,.75);margin:0}
 .site-parcours .grand-code .bouton{margin-top:16px}
+
+/* Écran 5 « Vérifie ton plan » (maquette, section e-plan) */
+.site-parcours .plan-tete{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.site-parcours .alertes-plan{list-style:none;display:grid;gap:6px;margin:0 0 18px;padding:0;font-size:14px;color:#7A0B13}
+.site-parcours .alertes-plan li{border-left:3px solid var(--rouge);padding:6px 10px;background:#FFF7F6;border-radius:0 var(--r) var(--r) 0}
+.site-parcours .message-ok{min-height:1.4em;font-size:14px;color:var(--vert);margin:0 0 8px}
+.site-parcours .plan-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+@media (min-width:1060px){.site-parcours .plan-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}}
+.site-parcours .partie{margin-bottom:18px}
+.site-parcours .partie h3{display:flex;align-items:baseline;gap:10px;font:400 22px/1.1 Anton,sans-serif;text-transform:uppercase;padding:8px 0;border-bottom:2px solid var(--noir);margin:0}
+.site-parcours .partie h3 small{font:400 13px/1 Archivo,sans-serif;color:var(--gris);text-transform:none;margin-left:auto}
+.site-parcours .diapo-rang{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:6px;border-bottom:1px solid var(--trait)}
+.site-parcours .diapo-rang.bloquee{border-left:3px solid var(--rouge);background:#FFF7F6}
+.site-parcours .diapo-rang .poignee{color:var(--gris);cursor:grab;text-align:center}
+.site-parcours .diapo-rang.fixe .poignee{cursor:default}
+.site-parcours .diapo-ligne{display:block;width:100%;text-align:left;padding:10px 8px;border:0;border-radius:6px;background:transparent;cursor:pointer;color:inherit;font:inherit}
+.site-parcours div.diapo-ligne{cursor:default;color:var(--gris)}
+.site-parcours button.diapo-ligne:hover{background:var(--fond)}
+.site-parcours .diapo-ligne[aria-current=true]{background:var(--rose)}
+.site-parcours .diapo-ligne .t{font-weight:600;font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.site-parcours .diapo-ligne .m{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.site-parcours .deplacer{display:flex;gap:2px;padding-right:4px}
+.site-parcours .deplacer button{font-size:18px;min-width:32px;min-height:32px}
+.site-parcours .lien{background:none;border:0;padding:4px 2px;color:var(--noir);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:14px}
+.site-parcours .lien:disabled{color:var(--gris);cursor:not-allowed}
+.site-parcours .detail{align-self:start}
+@media (min-width:1060px){.site-parcours .detail{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;padding-right:4px}}
+.site-parcours .detail .alerte{margin-bottom:14px}
+.site-parcours .liste-champs{border:1px solid var(--trait);border-radius:var(--r);padding:12px 14px;display:grid;gap:12px;margin:0}
+.site-parcours .liste-champs legend{font-weight:600;font-size:15px;padding:0 6px}
+.site-parcours .liste-champs legend small,.site-parcours .etiquette-champ small{font-weight:400;color:var(--gris)}
+.site-parcours .liste-actions{display:flex;gap:14px}
+.site-parcours .etiquette-champ{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+.site-parcours .erreur-champ{font-size:13px;color:#9B0E18;margin-top:4px}
+.site-parcours .champ input[readonly]{background:var(--fond);color:var(--gris)}
+.site-parcours .grille-edition{overflow-x:auto}
+.site-parcours .grille-edition table{border-collapse:collapse}
+.site-parcours .grille-edition td{padding:3px;vertical-align:middle}
+.site-parcours .grille-edition input{width:9.5em;border:1.5px solid var(--trait);border-radius:6px;padding:8px}
+.site-parcours .images-doc{display:flex;flex-wrap:wrap;gap:8px}
+.site-parcours .images-doc button{border:2px solid transparent;border-radius:6px;padding:0;background:none;width:96px;cursor:pointer}
+.site-parcours .images-doc button[aria-pressed=true]{border-color:var(--rouge)}
+.site-parcours .images-doc img{display:block;width:100%;border-radius:4px;aspect-ratio:4/3;object-fit:cover}
+.site-parcours .indic-vide,.site-parcours .indic-blocage{font-size:14px;color:var(--gris)}
+.site-parcours .indic-blocage{color:#9B0E18;margin-top:24px}
+.site-parcours .source{background:var(--fond);border-left:3px solid var(--rouge);border-radius:0 var(--r) var(--r) 0;padding:12px 14px;font-size:14px;margin:14px 0 4px}
+.site-parcours .confirmer{display:inline-flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px}
+.site-parcours .alerte .choix{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.site-parcours .lien:focus-visible,.site-parcours .diapo-ligne:focus-visible,.site-parcours .images-doc button:focus-visible{outline:2px solid var(--noir);outline-offset:2px}

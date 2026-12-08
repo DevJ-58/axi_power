@@ -289,6 +289,21 @@ plan viennent ensuite.
   diapos » (`POST …/analyse/continuer`) relance l'analyse une seule fois ; « Envoyer un document
   complété » ramène à l'écran 1.
 - **Limite** : au plus 2 analyses non payées par numéro WhatsApp (refus au lancement, écran 3).
+- **Document sans titres** : assez de texte mais aucun titre reconnu → état `sans_titres`, qui dit
+  comment ajouter des titres (au lieu de « pas assez de contenu »).
+
+## L'écran Plan (morceau 5)
+
+- **Proposition gardée** : `soutenance.json` n'est jamais modifié ; les changements vont dans
+  `plan.json` (versionné), créé à la première lecture de `GET /api/commandes/{code}/plan`.
+- **Tout est modifiable** avec les contrôles de l'IA (`moteur/edition.py`) : longueurs, nombre
+  d'éléments, et chaque chiffre doit être écrit dans les pages de la diapo (ou la suivante). La
+  question d'une diapo « question » vient du document et ne se change pas.
+- **Routes** : `PUT/DELETE …/plan/diapos/{id}`, `PUT …/plan/ordre`, `…/plan/parties/{k}`,
+  `…/plan/conclusion`, `…/plan/notes-fixes`, `POST …/plan/revenir | valider | rouvrir`,
+  `GET …/images/{nom}`, `GET /api/formes`. Une ancienne `version` est refusée (409) : deux onglets ne
+  s'écrasent pas. Valider est refusé tant qu'une diapo est bloquée.
+- **Pour le générateur** : `soutenance_finale(soutenance, plan, dossier_images)` (morceau 3c).
 
 ## Choix techniques
 
