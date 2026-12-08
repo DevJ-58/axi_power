@@ -5,6 +5,7 @@ import EcranEnvoi from './EcranEnvoi.jsx'
 import EcranInfos from './EcranInfos.jsx'
 import EcranPlan from './EcranPlan.jsx'
 import EcranStyle from './EcranStyle.jsx'
+import EcranSuivi from './EcranSuivi.jsx'
 import './creer.css'
 
 const ETAPES = ['Document', 'Informations', 'Style', 'Plan', 'Aperçu']
@@ -50,9 +51,10 @@ export default function Creer() {
                 ))}
               </ol>
             )}
+            {!suivi && <Link className="aide retrouver" to="/creer#suivi" aria-label="Retrouver ma commande"><span className="long">Retrouver ma commande</span><span className="court">Ma commande</span></Link>}
             <a className="aide" href="https://wa.me/2250767998373" target="_blank" rel="noopener">Besoin d'aide ? WhatsApp</a>
           </header>
-          {suivi ? <EnConstruction titre="Suivre ma commande" /> : (
+          {suivi ? <EcranSuivi /> : (
             <Routes>
               <Route index element={<EcranEnvoi />} />
               <Route path="informations" element={<EcranInfos />} />

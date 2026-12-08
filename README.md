@@ -332,3 +332,10 @@ plan viennent ensuite.
 - `outils/` : préparation de l'exemple, rendu en images, planches de relecture.
 - `sortie/` et `cache/` : fichiers générés, jamais commités.
 - Jamais dans le dépôt : documents d'étudiants, vidéos de tiers, clés (`.env`).
+
+## Retrouver sa commande (écran Suivi)
+
+- `/creer#suivi`, lien « Retrouver ma commande » dans l'en-tête de l'accueil et de la création.
+- `POST /api/suivi` avec le code de suivi et le numéro WhatsApp : renvoie l'écran où reprendre
+  (style, analyse, plan, apercu). Tout refus donne le même message, pour ne rien laisser deviner.
+- Détails : `docs/superpowers/specs/2026-12-08-ecran-suivi-design.md`.

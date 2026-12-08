@@ -20,6 +20,7 @@ from serveur.informations import (LOGO_MAX, MESSAGES_CHAMPS, CommandeFermee, Log
                                   verifier_ouverte)
 from serveur.modeles import Commande, Journal, Tarif
 from serveur import plan as plan_modifiable
+from serveur.suivi import MESSAGE_INTROUVABLE, retrouver
 from serveur.suivi_analyse import commande_active, etat_analyse
 from serveur.style import InfosManquantes, enregistrer_style, verifier_prete_pour_style, verifier_style
 
@@ -185,6 +186,13 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
             return JSONResponse({'message': e.message}, status_code=409)
         session.commit()
         return {'enregistre': True}
+
+    @app.post('/api/suivi')
+    def suivi(corps: object = Depends(_corps_json), session: Session = Depends(_session)):
+        trouve = retrouver(session, corps)
+        if trouve is None:
+            return JSONResponse({'message': MESSAGE_INTROUVABLE}, status_code=404)
+        return trouve
 
     @app.get('/api/commandes/{code}/envoi')
     def envoi(code: str, session: Session = Depends(_session)):
