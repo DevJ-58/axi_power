@@ -102,7 +102,7 @@ def demander(fournisseur: Fournisseur, consigne: str, document: str, schema: dic
 
 
 def creer_fournisseur(reglages) -> Fournisseur:
-    """Le fournisseur choisi dans .env : IA_FOURNISSEUR = simule | gemini."""
+    """Le fournisseur choisi dans .env : IA_FOURNISSEUR = simule | gemini | groq."""
     if reglages.ia_fournisseur == 'simule':
         return IASimulee()
     if reglages.ia_fournisseur == 'gemini':
@@ -111,4 +111,10 @@ def creer_fournisseur(reglages) -> Fournisseur:
             raise ValueError('GEMINI_API_KEY manquante dans .env (IA_FOURNISSEUR=gemini).')
         from moteur.gemini import Gemini
         return Gemini(cle, reglages.ia_modele)
-    raise ValueError(f'IA_FOURNISSEUR inconnu : {reglages.ia_fournisseur!r} (simule ou gemini).')
+    if reglages.ia_fournisseur == 'groq':
+        cle = (reglages.groq_api_key or '').strip()
+        if not cle:
+            raise ValueError('GROQ_API_KEY manquante dans .env (IA_FOURNISSEUR=groq).')
+        from moteur.groq import Groq
+        return Groq(cle, reglages.groq_modele)
+    raise ValueError(f'IA_FOURNISSEUR inconnu : {reglages.ia_fournisseur!r} (simule, gemini ou groq).')

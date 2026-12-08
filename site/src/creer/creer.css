@@ -24,12 +24,25 @@
 .site-parcours .etapes li.ici b{background:var(--rouge);border-color:var(--rouge);color:#fff}
 .site-parcours .aide{font-size:14px;text-decoration:none;color:var(--gris);white-space:nowrap}
 .site-parcours .tete .etapes + .aide{margin-left:8px}
-.site-parcours .tete .aide:only-of-type{margin-left:auto}
+.site-parcours .tete .aide{margin-left:auto}
+.site-parcours .tete .retrouver{margin-left:auto;color:var(--encre,inherit);text-decoration:underline;text-underline-offset:4px}
+.site-parcours .tete .retrouver + .aide{margin-left:18px}
+.site-parcours .tete .retrouver .court{display:none}
+@container (max-width:1120px){
+.site-parcours .etapes li span{display:none}
+.site-parcours .etapes li{padding:0}
+.site-parcours .etapes li.ici{background:none}
+}
 @container (max-width:760px){
 .site-parcours .etapes li span{display:none}
 .site-parcours .etapes li{padding:0}
 .site-parcours .etapes li.ici{background:none}
 .site-parcours .aide{display:none}
+.site-parcours .tete{gap:10px}
+.site-parcours .etapes{gap:4px}
+.site-parcours .tete .retrouver{display:inline;font-size:13px;margin-left:auto}
+.site-parcours .tete .retrouver .long{display:none}
+.site-parcours .tete .retrouver .court{display:inline}
 }
 .site-parcours .ecran{display:none;animation:entre .45s cubic-bezier(.2,.8,.2,1)}
 .site-parcours .ecran.actif{display:block}

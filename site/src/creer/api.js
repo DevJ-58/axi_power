@@ -154,3 +154,17 @@ export const revenirPlan = (code, version) => ecrirePlan(code, '/revenir', 'POST
 export const validerPlan = (code, version) => ecrirePlan(code, '/valider', 'POST', { version })
 export const rouvrirPlan = code => ecrirePlan(code, '/rouvrir', 'POST')
 export const urlImage = (code, nom) => `/api/commandes/${enc(code)}/images/${enc(nom)}`
+
+/** Écran Suivi : { code, ecran } où reprendre ; sinon CommandeIntrouvable avec le message du serveur. */
+export async function retrouverCommande(code, whatsapp) {
+  const reponse = await appeler('/api/suivi', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ code, whatsapp }),
+  })
+  if (reponse.status === 404) {
+    const corps = await reponse.json().catch(() => ({}))
+    throw new CommandeIntrouvable(corps.message ?? 'Code ou numéro incorrect, ou commande de plus de 7 jours.')
+  }
+  if (!reponse.ok) throw await erreurDe(reponse)
+  return reponse.json()
+}

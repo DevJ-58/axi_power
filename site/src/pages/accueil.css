@@ -12,6 +12,8 @@
 .site-accueil .serif{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400}
 .site-accueil .haut{position:fixed;inset:0 0 auto 0;z-index:50;display:flex;justify-content:space-between;align-items:center;padding:18px var(--marge);mix-blend-mode:difference;color:#fff;pointer-events:none}
 .site-accueil .haut>*{pointer-events:auto}
+.site-accueil .haut-droite{display:flex;align-items:center;gap:22px}
+.site-accueil .retrouver{color:#fff;font-size:15px;text-decoration:underline;text-underline-offset:5px}
 .site-accueil .marque{display:block;text-decoration:none}
 .site-accueil .logo{height:34px;width:auto;display:block}
 .site-accueil .burger{width:58px;height:58px;border-radius:50%;border:0;background:#fff;cursor:pointer;position:relative}
