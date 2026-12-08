@@ -171,7 +171,7 @@ test('case de consentement : texte exact, non cochée, obligatoire', async () =>
   const fetch = serveur()
   ouvrir()
   await screen.findByText('34')
-  expect(screen.getByLabelText("J'accepte que le texte de mon document soit envoyé à Google Gemini pour être analysé. Google peut s'en servir pour améliorer ses services. Mon nom, mon école, mon encadreur, mes e-mails et numéros de téléphone sont retirés avant l'envoi.")).not.toBeChecked()
+  expect(screen.getByLabelText("J'accepte que le texte de mon document soit envoyé au service d'IA Groq pour être analysé. Mon nom, mon école, mon encadreur, mes e-mails et numéros de téléphone sont retirés avant l'envoi.")).not.toBeChecked()
   lancer()
   expect(await screen.findByText("Coche la case pour lancer l'analyse.")).toBeInTheDocument()
   expect(caseIA()).toHaveFocus()

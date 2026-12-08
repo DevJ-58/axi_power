@@ -16,10 +16,12 @@ class Reglages(BaseSettings):
     database_url: str
     schema_tests: str = 'tests'
     dossier_donnees: Path = Path('donnees')
-    # IA : « simule » (réponses écrites d'avance, sans clé) ou « gemini »
+    # IA : « simule » (réponses écrites d'avance, sans clé), « gemini » ou « groq »
     ia_fournisseur: str = 'simule'
     gemini_api_key: str = ''
     ia_modele: str = 'gemini-3.1-flash-lite'
+    groq_api_key: str = ''
+    groq_modele: str = 'openai/gpt-oss-120b'
 
     @field_validator('database_url')
     @classmethod

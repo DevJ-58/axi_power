@@ -13,7 +13,7 @@ import { DIAPOS_MAX, DIAPOS_MIN, PALETTES, TEMPLATES, TYPES_DOCUMENT, recommanda
 // Le premier groupe en erreur reçoit le focus.
 const IDS = { template: 'modeles', palette: 'palettes', nb_diapos: 'nb', consentement_ia: 'consentement' }
 // Texte validé par Bigflo : l'offre gratuite de Gemini peut se servir des textes envoyés.
-const ACCORD = "J'accepte que le texte de mon document soit envoyé à Google Gemini pour être analysé. Google peut s'en servir pour améliorer ses services. Mon nom, mon école, mon encadreur, mes e-mails et numéros de téléphone sont retirés avant l'envoi."
+const ACCORD = "J'accepte que le texte de mon document soit envoyé au service d'IA Groq pour être analysé. Mon nom, mon école, mon encadreur, mes e-mails et numéros de téléphone sont retirés avant l'envoi."
 const MESSAGE_ACCORD = "Coche la case pour lancer l'analyse."
 
 export default function EcranStyle() {

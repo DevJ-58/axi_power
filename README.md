@@ -206,11 +206,17 @@ Le dossier `moteur/` parle à l'IA pour l'analyse. Pour l'instant il pose le soc
 plan viennent ensuite.
 
 - **Réglages dans `.env`** : `IA_FOURNISSEUR=simule` (réponses écrites d'avance, sans clé : pour les
-  tests et pour essayer) ou `gemini` avec `GEMINI_API_KEY` (Google AI Studio) et `IA_MODELE`
-  (défaut `gemini-3.1-flash-lite`). Passer à un autre modèle ou à l'offre payante : une ligne.
-- **Offre gratuite de Gemini** : Google peut se servir des textes envoyés. C'est annoncé à l'étudiant
-  par une case obligatoire sur l'écran 3 ; le serveur refuse le style sans elle et note la date de
-  l'accord (`consentement_ia_le`, migration `0005_ia`).
+  tests et pour essayer), `groq` avec `GROQ_API_KEY` (console.groq.com) et `GROQ_MODELE`
+  (défaut `openai/gpt-oss-120b`), ou `gemini` avec `GEMINI_API_KEY` et `IA_MODELE`.
+  Les nouvelles clés Gemini « AQ. » sont refusées par Google (401 ACCESS_TOKEN_TYPE_UNSUPPORTED) :
+  c'est pour ça que Groq est le fournisseur utilisé.
+- **Accord de l'étudiant** : une case obligatoire sur l'écran 3 dit que le texte part chez Groq ; le
+  serveur refuse le style sans elle et note la date de l'accord (`consentement_ia_le`, migration
+  `0005_ia`). Changer de fournisseur oblige à changer ce texte (`EcranStyle.jsx`).
+- **Offre gratuite de Groq** (doc lue le 2026-12-08) : pour `openai/gpt-oss-120b`, 30 requêtes par
+  minute, 1 000 par jour, 8 000 jetons par minute et 200 000 par jour. Une partie longue (jusqu'à
+  15 000 mots envoyés d'un coup) dépasse 8 000 jetons : il faudra l'offre « Developer » (payée à
+  l'usage) pour les vrais documents.
 - **Données retirées avant l'envoi** (`moteur/anonymisation.py`) : nom de l'étudiant, école,
   encadreur (même écrits sans accents, en majuscules, avec une apostrophe courbe ou un tiret :
   « N’Guessan », « NGUESSAN », « Kouassi–Yao »), e-mails et numéros de téléphone (dont le numéro
@@ -226,7 +232,10 @@ plan viennent ensuite.
   4 heures), le journal le note en erreur (`ia_quota_long`), sans faire échouer la tâche.
 - **Gemini** : chaque appel a un délai maximum de 2 minutes, et les erreurs passagères (408, 429,
   5xx) sont retentées jusqu'à 4 fois par le SDK (réglage explicite : sans lui, il ne retente rien).
-- **Démarrage du travailleur** : avec `IA_FOURNISSEUR=gemini` et sans `GEMINI_API_KEY`, il refuse
+- **Groq** (`moteur/groq.py`, appel web direct avec httpx, sans paquet de plus) : délai de 2 minutes,
+  erreurs passagères (408, 5xx) retentées jusqu'à 4 fois, 429 = quota atteint (la tâche attend).
+  Mode JSON non strict : un JSON hors schéma revient en 400 et il est redemandé.
+- **Démarrage du travailleur** : avec `IA_FOURNISSEUR=groq` (ou `gemini`) sans la clé, il refuse
   de démarrer et dit quelle ligne manque dans `.env`.
 - Seul `moteur/gemini.py` importe `google-genai` (licence Apache 2.0) : les appels utilisés ont été
   vérifiés dans le code du paquet.
