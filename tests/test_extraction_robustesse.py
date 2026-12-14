@@ -86,3 +86,27 @@ def test_titre_situe_apres_le_sommaire():
              'Introduction\n' + LONG, 'Conclusion\n' + LONG]
     assert situer(pages, 'Introduction', depuis=1) == 3
     assert situer(pages, 'Conclusion', depuis=3) == 4
+
+
+def test_texte_de_page_sans_caracteres_de_controle():
+    """PDF de LibreOffice : « é » sort en « e » + caractère de contrôle ; la page doit rester trouvable."""
+    from extraction.texte import nettoyer_page, situer
+    brut = "Apre\x15s le saut de page, la suite du me\x12moire.\nLigne\tsuivante"
+    assert nettoyer_page(brut) == "Apres le saut de page, la suite du memoire.\nLigne\tsuivante"
+    pages = ['Introduction', nettoyer_page(brut)]
+    assert situer(pages, 'Après le saut de page, la suite du mémoire.') == 2
+    assert nettoyer_page('apre(cid:21)s le me(cid:18)moire') == 'apres le memoire'  # même glyphe, lu par pdfplumber
+
+
+def test_mots_de_pdf_sans_caracteres_de_controle():
+    from extraction.pdf import lignes_de_page
+    aigu, grave = chr(0x12), chr(0x15)  # ce que LibreOffice laisse à la place des accents
+
+    class Page:
+        width, height = 600, 800
+
+        def extract_words(self, **_):
+            mot = {'x0': 10, 'x1': 60, 'top': 10, 'bottom': 20, 'size': 12, 'fontname': 'A'}
+            return [{**mot, 'text': f'me{aigu}moire'}, {**mot, 'x0': 70, 'x1': 80, 'text': grave}]
+    texte = ' '.join(l.texte for l in lignes_de_page(Page(), 1))
+    assert aigu not in texte and grave not in texte and 'memoire' in texte

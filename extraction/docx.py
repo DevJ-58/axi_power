@@ -5,7 +5,7 @@ from pathlib import Path
 
 from extraction.modele import Bloc, DocumentExtrait
 from extraction.refus import FichierRefuse
-from extraction.texte import RE_LEGENDE, RE_SOMMAIRE, choisir_cible, situer
+from extraction.texte import RE_LEGENDE, RE_SOMMAIRE, choisir_cible, nettoyer_page, situer
 from extraction.verifier import PAGES_MAX
 
 RE_STYLE_TITRE = re.compile(r'^(?:heading|titre)\s*(\d)$', re.IGNORECASE)
@@ -113,7 +113,7 @@ def extraire_docx(chemin: Path, dossier_images: Path, pdf: Path) -> DocumentExtr
     with pdfplumber.open(pdf) as lecteur:
         if len(lecteur.pages) > PAGES_MAX:
             raise FichierRefuse('pages', n=len(lecteur.pages))
-        textes_pages = [(p.extract_text() or '') for p in lecteur.pages]
+        textes_pages = [nettoyer_page(p.extract_text() or '') for p in lecteur.pages]
 
     doc = Document(str(chemin))
     dossier_images = Path(dossier_images)

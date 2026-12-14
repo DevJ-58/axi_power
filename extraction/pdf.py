@@ -6,7 +6,8 @@ from pathlib import Path
 
 from extraction.modele import Bloc, DocumentExtrait
 from extraction.refus import FichierRefuse
-from extraction.texte import RE_LEGENDE, RE_NUMERO, RE_NUMERO_PAGE, RE_SOMMAIRE, choisir_cible, normaliser, recoller
+from extraction.texte import (RE_LEGENDE, RE_NUMERO, RE_NUMERO_PAGE, RE_SOMMAIRE, choisir_cible, nettoyer_page, normaliser,
+                              recoller)
 from extraction.verifier import PAGES_MAX
 
 MARGE_HAUT_BAS = 0.08
@@ -53,6 +54,8 @@ def _est_gras(nom_police: str) -> bool:
 def lignes_de_page(page, numero: int, exclure=()) -> list[Ligne]:
     """Regroupe les mots en lignes (à 3 pt près), sans les mots situés dans les cadres `exclure`."""
     mots = page.extract_words(extra_attrs=['size', 'fontname'], keep_blank_chars=False)
+    mots = [{**m, 'text': nettoyer_page(m['text'])} for m in mots]  # « e » + contrôle (PDF de LibreOffice)
+    mots = [m for m in mots if m['text'].strip()]
 
     def dedans(m):
         return any(x0 - 1 <= m['x0'] and m['x1'] <= x1 + 1 and t - 1 <= m['top'] and m['bottom'] <= b + 1
@@ -305,7 +308,7 @@ def extraire_pdf(chemin: Path, dossier_images: Path) -> DocumentExtrait:
         pages = pdf.pages
         if len(pages) > PAGES_MAX:
             raise FichierRefuse('pages', n=len(pages))
-        textes_pages = [(p.extract_text() or '') for p in pages]
+        textes_pages = [nettoyer_page(p.extract_text() or '') for p in pages]
         lignes_par_page, objets, hauteurs = [], [], []
         for i, p in enumerate(pages, 1):
             tableaux = p.find_tables()
