@@ -81,7 +81,9 @@ def etat(session: Session, code: str) -> dict | None:
         return {**base, 'etat': 'en_cours', 'etapes': _etapes(int(partiel.get('etape', 0))),
                 'fait': int(partiel.get('fait', 0)), 'total': int(partiel.get('total', 0))}
     if c.statut == StatutCommande.apercu_pret:
-        images = [{'n': int(Path(f.chemin).stem), 'url': f'/api/commandes/{c.code}/apercu/{Path(f.chemin).name}'}
+        # ?v= : le dossier de la version (v1-p3-t12) ; une nouvelle version change l'adresse, le navigateur recharge
+        images = [{'n': int(Path(f.chemin).stem),
+                   'url': f'/api/commandes/{c.code}/apercu/{Path(f.chemin).name}?v={Path(f.chemin).parent.parent.name}'}
                   for f in _images(session, c)]
         return {**base, 'etat': 'pret', 'images': images, 'total': len(images)}
     if partiel.get('etat') == 'trop_long':

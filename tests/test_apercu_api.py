@@ -33,7 +33,7 @@ def test_aucune_route_ne_sert_le_pptx(pret):
     chemins = [r.path for r in pret.app.routes if hasattr(r, 'path')]
     assert not any('pptx' in c for c in chemins)
     e = pret.get(f'/api/commandes/{CODE}/apercu').json()
-    assert all(i['url'].endswith('.jpg') for i in e['images'])
+    assert all(i['url'].split('?')[0].endswith('.jpg') for i in e['images'])
 
 
 def test_code_inconnu_404_partout(pret):

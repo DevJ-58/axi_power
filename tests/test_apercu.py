@@ -204,6 +204,8 @@ def test_autre_version(client, faire, fabrique_test, doubles):
         executer(fabrique_test)
         assert lire(client)['regenerations'] == n
     assert doubles['versions'] == [0, 1, 2]
+    urls = [i['url'] for i in lire(client)['images']]
+    assert len(set(urls)) == N_IMAGES and all('?v=' in u for u in urls)
     r = client.post(f'/api/commandes/{CODE}/apercu/autre-version')
     assert r.status_code == 409 and r.json()['message'] == 'Tu as utilisé tes 2 autres versions.'
 
@@ -212,12 +214,16 @@ def test_anciennes_images_gardees_jusqu_a_la_nouvelle(client, faire, fabrique_te
     faire()
     valider(client)
     executer(fabrique_test)
+    url_avant = lire(client)['images'][0]['url']
     avant = image_1(fabrique_test)
     client.post(f'/api/commandes/{CODE}/apercu/autre-version')
     assert avant.is_file()  # pas encore remplacée
     executer(fabrique_test)
     apres = image_1(fabrique_test)
     assert apres != avant and apres.is_file() and not avant.exists()
+    url_apres = lire(client)['images'][0]['url']
+    assert url_apres != url_avant  # le navigateur ne garde pas l'ancienne image en cache
+    assert client.get(url_apres).status_code == 200
     with fabrique_test() as s:
         vivants = s.scalars(select(Fichier).where(Fichier.role == 'apercu', Fichier.supprime_le.is_(None))).all()
     assert len(vivants) == N_IMAGES
