@@ -113,7 +113,7 @@ def test_ordre_meme_ensemble_seulement(client, faire):
         assert client.put(url('/ordre'), json={'version': 2, 'parties': mauvais}).status_code == 422
 
 
-def test_bloquee_empeche_valider_puis_correction(client, faire):
+def test_bloquee_empeche_valider_puis_correction(client, faire, fabrique_test):
     faire(bloquer=True)
     p = client.get(url()).json()
     assert any(a['type'] == 'chiffre_inconnu' and a['diapo'] == 'd2' for a in p['alertes'])
@@ -123,6 +123,13 @@ def test_bloquee_empeche_valider_puis_correction(client, faire):
     assert client.put(url('/diapos/d2'), json={'version': 1, 'diapo': d}).json().get('version') == 2
     assert 'bloquee' not in diapo(client.get(url()).json(), 'd2')
     assert client.post(url('/valider'), json={'version': 2}).json()['valide'] is True
+    r = client.put(url('/diapos/d2'), json={'version': 3, 'diapo': d})
+    assert r.status_code == 409 and r.json()['message'] == 'Ton aperçu est en cours de fabrication.'
+    from sqlalchemy import update
+    from serveur.modeles import EtatTache, Tache
+    with fabrique_test() as s:  # la fabrication de l'aperçu est finie
+        s.execute(update(Tache).where(Tache.type == 'generer').values(etat=EtatTache.faite))
+        s.commit()
     r = client.put(url('/diapos/d2'), json={'version': 3, 'diapo': d})
     assert r.status_code == 409 and 'Rouvre' in r.json()['message']
     assert client.post(url('/rouvrir')).json()['valide'] is False

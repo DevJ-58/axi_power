@@ -19,6 +19,7 @@ from serveur.informations import (LOGO_MAX, MESSAGES_CHAMPS, CommandeFermee, Log
                                   enregistrer_informations, preparer_logo, verifier_informations,
                                   verifier_ouverte)
 from serveur.modeles import Commande, Journal, Tarif
+from serveur import apercu
 from serveur import plan as plan_modifiable
 from serveur.suivi import MESSAGE_INTROUVABLE, retrouver
 from serveur.suivi_analyse import commande_active, etat_analyse
@@ -290,6 +291,32 @@ def creer_app(fabrique: sessionmaker | None = None, dossier: Path | None = None)
     @app.post('/api/commandes/{code}/plan/rouvrir')
     def rouvrir_plan(code: str, session: Session = Depends(_session)):
         return _plan(session, lambda: plan_modifiable.rouvrir(session, code))
+
+    @app.get('/api/commandes/{code}/apercu')
+    def lire_apercu(code: str, session: Session = Depends(_session)):
+        e = apercu.etat(session, code)
+        session.commit()
+        return JSONResponse({'message': plan_modifiable.INTROUVABLE}, status_code=404) if e is None else e
+
+    @app.get('/api/commandes/{code}/apercu/{nom}')
+    def image_apercu(code: str, nom: str, session: Session = Depends(_session)):
+        trouve = re.fullmatch(r'([1-9][0-9]{0,3})\.jpg', nom)
+        if trouve is None:
+            return JSONResponse({'message': plan_modifiable.INTROUVABLE}, status_code=404)
+        return _plan(session, lambda: FileResponse(apercu.chemin_image(session, code, int(trouve.group(1))),
+                                                   media_type='image/jpeg'))
+
+    @app.post('/api/commandes/{code}/apercu/autre-version')
+    def autre_version(code: str, session: Session = Depends(_session)):
+        return _plan(session, lambda: apercu.autre_version(session, code))
+
+    @app.post('/api/commandes/{code}/apercu/modifier')
+    def modifier_apercu(code: str, session: Session = Depends(_session)):
+        return _plan(session, lambda: apercu.modifier(session, code))
+
+    @app.post('/api/commandes/{code}/apercu/reessayer')
+    def reessayer_apercu(code: str, session: Session = Depends(_session)):
+        return _plan(session, lambda: apercu.reessayer(session, code))
 
     @app.get('/api/commandes/{code}/images/{nom}')
     def image(code: str, nom: str, session: Session = Depends(_session)):
