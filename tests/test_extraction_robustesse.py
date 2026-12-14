@@ -110,3 +110,18 @@ def test_mots_de_pdf_sans_caracteres_de_controle():
             return [{**mot, 'text': f'me{aigu}moire'}, {**mot, 'x0': 70, 'x1': 80, 'text': grave}]
     texte = ' '.join(l.texte for l in lignes_de_page(Page(), 1))
     assert aigu not in texte and grave not in texte and 'memoire' in texte
+
+
+@pytest.mark.parametrize('erreur', [ImportError("cannot import name 'x'"), NameError('x')])
+def test_panne_du_code_n_est_pas_un_fichier_abime(monkeypatch, tmp_path, erreur):
+    """Une erreur de notre code remonte : la tâche est retentée puis l'étudiant lit « écris-nous »,
+    au lieu de « ton fichier est peut-être abîmé »."""
+    import extraction
+    from extraction import verifier
+
+    def planter(_):
+        raise erreur
+    monkeypatch.setattr(verifier, 'verifier_fichier', planter)
+    (tmp_path / 'm.pdf').write_bytes(b'%PDF-1.4')
+    with pytest.raises(type(erreur)):
+        extraction.extraire(tmp_path / 'm.pdf', tmp_path / 'images')
