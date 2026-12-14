@@ -17,6 +17,18 @@ def sans_accents(t: str) -> str:
     return ''.join(c for c in unicodedata.normalize('NFKD', t) if not unicodedata.combining(c))
 
 
+CONTROLE = re.compile('[\x00-\x08\x0b-\x1f\x7f]')  # tout sauf tabulation et retour à la ligne
+
+
+CID = re.compile(r'\(cid:\d+\)')  # le même glyphe illisible, tel que pdfplumber l'écrit
+
+
+def nettoyer_page(t: str) -> str:
+    """Texte d'une page de PDF sans caractères de contrôle. Les PDF de LibreOffice écrivent parfois « é » en
+    « e » + un caractère de contrôle : on garde la lettre seule (les comparaisons ignorent déjà les accents)."""
+    return CID.sub('', CONTROLE.sub('', t))
+
+
 def normaliser(t: str) -> str:
     """Pour comparer des textes : minuscules, sans accents, coupures recollées, espaces réduits."""
     t = re.sub(r'(\w)-\s*\n\s*(\w)', r'\1\2', t)
