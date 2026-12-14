@@ -25,6 +25,15 @@ class ErreurSoutenance(ValueError):
     pass
 
 
+class TexteTropLongPlan(ErreurSoutenance):
+    """Un texte ne tient pas, même coupé : ident nomme l'élément du plan (id de diapo, « partie:k »,
+    « conclusion », « couverture », « sommaire »), ou None pour une diapo sans élément modifiable."""
+
+    def __init__(self, ident, message):
+        super().__init__(message)
+        self.ident, self.message = ident, message
+
+
 # ───────────── lecture et contrôle du JSON ─────────────
 def charger(chemin):
     with open(chemin, encoding='utf-8') as f:
@@ -85,13 +94,26 @@ def charger(chemin):
 
 
 # ───────────── plan des diapos ─────────────
-def planifier(data, a_couper=frozenset()):
-    """Liste ordonnée des diapos. a_couper : index de diapos « points clés » trop longues à scinder."""
-    plan = [dict(role='ouverture', typ='graine', fn=MP.graine), dict(role='ouverture', typ='deploiement', fn=MP.deploiement),
-            dict(role='couverture', typ='couverture', fn=MP.couverture), dict(role='plan', typ='sommaire', fn=MP.sommaire)]
+def planifier(data, a_couper=frozenset(), version=0):
+    """Liste ordonnée des diapos. a_couper : index de diapos « points clés » trop longues à scinder.
+    version : 0 pour le rendu de base ; 1, 2… décalent les variantes de mise en page (même texte).
+    Trame courte (data['trame'] == 'courte') : ni ouverture, ni intercalaire, conclusion en 1 diapo."""
+    courte = data.get('trame') == 'courte'
+    fixes = data.get('notes_fixes') or {}
+    intercalaires = fixes.get('intercalaires') or []
+    plan = [] if courte else [dict(role='ouverture', typ='graine', fn=MP.graine),
+                              dict(role='ouverture', typ='deploiement', fn=MP.deploiement)]
+    plan += [dict(role='couverture', typ='couverture', fn=MP.couverture, ident='couverture',
+                  notes_fixe=fixes.get('couverture') or ''),
+             dict(role='plan', typ='sommaire', fn=MP.sommaire, ident='sommaire', notes_fixe=fixes.get('sommaire') or '')]
+    noms = [w[0] for w in MP.VARIANTES_POINTS]
+    r = version % len(noms)
+    ordre = noms[r:] + noms[:r]  # chaque version préfère d'autres mises en page de points clés
     usage, prec, compte = {}, None, {}
     for k, p in enumerate(data['parties']):
-        plan.append(dict(role='intercalaire', typ='intercalaire', partie=k, v=k))
+        if not courte:
+            plan.append(dict(role='intercalaire', typ='intercalaire', partie=k, v=k, ident=f'partie:{k}',
+                             notes_fixe=intercalaires[k] if k < len(intercalaires) else ''))
         for x in p.get('diapos') or []:
             morceaux = [x]
             if x['type'] == 'points_cles':
@@ -102,14 +124,15 @@ def planifier(data, a_couper=frozenset()):
                     blocs = [it[i:i + tr] for i in range(0, len(it), tr)]
                     morceaux = [dict(x, puces=b, titre=x['titre'] + (f' ({i + 1}/{len(blocs)})')) for i, b in enumerate(blocs)]
             for mx in morceaux:
-                e = dict(role='contenu', typ=mx['type'], partie=k, data=mx)
+                e = dict(role='contenu', typ=mx['type'], partie=k, data=mx, ident=mx.get('id'))
                 if mx['type'] == 'points_cles':
                     items = MP.puces(mx['puces'])
                     ok = [(n, f) for n, f, c in MP.VARIANTES_POINTS if c(items) and n != prec]
-                    n, f = min(ok, key=lambda v: (usage.get(v[0], 0), [w[0] for w in MP.VARIANTES_POINTS].index(v[0])))
+                    n, f = min(ok, key=lambda v: (usage.get(v[0], 0), ordre.index(v[0])))
                     usage[n] = usage.get(n, 0) + 1; prec = n
                     e.update(fn=f, mise=n)
-                e['variante'] = compte.get(mx['type'], 0); compte[mx['type']] = e['variante'] + 1
+                n_type = compte.get(mx['type'], 0); compte[mx['type']] = n_type + 1
+                e['variante'] = n_type + version
                 if mx['type'] != 'points_cles':
                     nv = {'chiffres_cles': 2, 'texte_image': 2, 'video': 4, 'graphique': 2}.get(mx['type'], 1)
                     mise = mx['type'] + (f"_{mx.get('forme', '')}" if mx['type'] == 'graphique' else '') + \
@@ -119,9 +142,9 @@ def planifier(data, a_couper=frozenset()):
                 plan.append(e)
     c = data.get('conclusion') or {}
     if c.get('phrase'):
-        plan.append(dict(role='conclusion', typ='conclusion', fn=MP.conclusion_phrase, data=c))
-    if c.get('bilan') or c.get('perspectives'):
-        plan.append(dict(role='conclusion', typ='bilan', fn=MP.conclusion_bilan, data=c))
+        plan.append(dict(role='conclusion', typ='conclusion', fn=MP.conclusion_phrase, data=c, ident='conclusion'))
+    if (c.get('bilan') or c.get('perspectives')) and not (courte and c.get('phrase')):
+        plan.append(dict(role='conclusion', typ='bilan', fn=MP.conclusion_bilan, data=c, ident='conclusion'))
     plan.append(dict(role='merci', typ='merci', fn=MP.merci, data=data.get('merci') or {}))
     return plan
 
@@ -152,14 +175,14 @@ def _chrome(d, chapitre, total, clair):
     d.forme((70, 706, max(8, 1140 * d.n / total), 3), FOND if cb else PRINCIPAL, S.RECTANGLE, 'progres')
 
 
-def _construire_une_fois(data, plan, sortie):
+def _construire_une_fois(data, plan, sortie, version=0):
     pal = data['_palette']
     pol = data.get('polices') or {}
     polices = (pol.get('titres', 'Syne'), pol.get('texte', 'Manrope'))
     prs = Presentation(); prs.slide_width, prs.slide_height = u(1280), u(720)
     appliquer_theme(prs, pal, *polices)
     deck = type('Deck', (), {})(); deck.prs = prs; deck.polices = polices
-    m = Metteur(preparer(pal))
+    m = Metteur(preparer(pal), graine=7 + version)  # autre version : objets 3D placés autrement
     langue = data.get('langue', 'fr')
     base = dict(meta=data['meta'], mots=MP.MOTS[langue], parties=data['parties'], poster=_poster)
     total, diapos = len(plan), []
@@ -197,6 +220,8 @@ def _construire_une_fois(data, plan, sortie):
             raise
         m.finir(d)
         notes = [str(e.get('data', {}).get('notes', ''))] if e.get('data', {}).get('notes') else []
+        if e.get('notes_fixe'):
+            notes.append(str(e['notes_fixe']))
         src = e.get('data', {}).get('source')
         if src:
             notes.append(f"{MP.MOTS[langue]['source']} : {src}")
@@ -217,13 +242,13 @@ def _construire_une_fois(data, plan, sortie):
     return diapos, m, polices
 
 
-def construire(chemin_json, sortie):
+def construire(chemin_json, sortie, version=0):
     data = charger(chemin_json)
     a_couper = set()
     for _ in range(12):
-        plan = planifier(data, frozenset(a_couper))
+        plan = planifier(data, frozenset(a_couper), version)
         try:
-            diapos, m, polices = _construire_une_fois(data, plan, sortie)
+            diapos, m, polices = _construire_une_fois(data, plan, sortie, version)
             break
         except TexteTropLong as ex:
             i = getattr(ex, 'index', None)
@@ -231,7 +256,8 @@ def construire(chemin_json, sortie):
             if e and e['typ'] == 'points_cles' and len(e['data']['puces']) >= 2 and i not in a_couper:
                 a_couper.add(i); continue
             ou = f"diapo {i + 1} ({e['typ']})" if e else 'diapo inconnue'
-            raise ErreurSoutenance(f'{ou} : {ex}. Raccourcir ce texte dans le plan.') from None
+            raise TexteTropLongPlan(e.get('ident') if e else None,
+                                    f'{ou} : {ex}. Raccourcir ce texte dans le plan.') from None
     else:
         raise ErreurSoutenance('Impossible de répartir les textes trop longs.')
     from .controle import rapport

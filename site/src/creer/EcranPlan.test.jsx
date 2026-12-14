@@ -199,3 +199,32 @@ test('graphique : une valeur décimale se tape et part en nombre', async () => {
   await screen.findByText('Diapo enregistrée.')
   expect(JSON.parse(ecritures(fetch)[0][1].body).diapo.valeurs).toEqual([12.5, 135])
 })
+
+const ouvrirSur = adresse => render(<MemoryRouter initialEntries={[adresse]}><App /></MemoryRouter>)
+const TROP_LONG = 'Ce texte est trop long pour tenir sur la diapo : raccourcis-le.'
+const sansBlocage = () => plan().parties.map(p => ({ ...p, diapos: p.diapos.map(({ bloquee, ...d }) => d) }))
+
+test('?diapo= ouvre la diapo choisie', async () => {
+  serveur()
+  ouvrirSur('/creer/plan?diapo=d3')
+  expect(await screen.findByRole('button', { name: /Arroser juste/ })).toHaveAttribute('aria-current', 'true')
+})
+
+test('partie trop longue : en rouge avec le message, Valider désactivé', async () => {
+  const parties = sansBlocage()
+  parties[1].bloquee = { raison: 'trop_long', message: TROP_LONG }
+  serveur(plan({ parties, alertes: [{ type: 'trop_long', diapo: 'partie:2', message: TROP_LONG }] }))
+  ouvrirSur('/creer/plan?diapo=partie:2')
+  expect(await screen.findByText(TROP_LONG)).toBeInTheDocument()
+  expect(bouton('Valider et voir l’aperçu')).toBeDisabled()
+  expect(screen.getAllByText('à raccourcir')).toHaveLength(1)
+})
+
+test('conclusion trop longue : en rouge, Valider désactivé', async () => {
+  serveur(plan({ parties: sansBlocage(), conclusion: { phrase: 'Chaque goutte compte.', bloquee: { raison: 'trop_long', message: TROP_LONG } },
+    alertes: [{ type: 'trop_long', diapo: 'conclusion', message: TROP_LONG }] }))
+  ouvrirSur('/creer/plan?diapo=conclusion')
+  expect(await screen.findByText(TROP_LONG)).toBeInTheDocument()
+  expect(bouton('Valider et voir l’aperçu')).toBeDisabled()
+  expect(screen.getByText(/Corrige ou supprime les diapos en rouge/)).toBeInTheDocument()
+})

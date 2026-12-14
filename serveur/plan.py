@@ -99,7 +99,7 @@ def vue(ctx: Contexte) -> dict:
     for k, p in enumerate(ctx.plan['parties']):
         diapos = [{**copy.deepcopy(d), 'source': source(d.get('pages') or [])} for d in p['diapos']]
         parties.append({'titre': p['titre'], 'accroche': p.get('accroche', ''), 'diapos': diapos,
-                        'images': ctx.permises(k)})
+                        'images': ctx.permises(k), **({'bloquee': p['bloquee']} if p.get('bloquee') else {})})
     return {'version': ctx.plan['version'], 'valide': ctx.plan['valide'], 'parties': parties,
             'conclusion': ctx.plan.get('conclusion') or {}, 'notes_fixes': ctx.plan.get('notes_fixes') or {},
             'fixes': {'couverture': (ctx.soutenance.get('meta') or {}).get('titre', ''),
@@ -147,9 +147,19 @@ def ecrire(session: Session, code: str, corps, action) -> dict:
     """Le cadre commun : contexte sous verrou, version, action, enregistrement."""
     version = _version(corps)
     ctx = contexte(session, code)
+    _fermer_si_fabrication(session, ctx.commande)
     _ouvert(ctx, version)
     action(ctx)
+    if action is valider:  # le plan validé part à la fabrication de l'aperçu
+        from serveur.apercu import lancer
+        lancer(session, ctx.commande, ctx.plan['version'] + 1)  # la version que _enregistrer va écrire
     return _enregistrer(session, ctx)
+
+
+def _fermer_si_fabrication(session: Session, commande: Commande) -> None:
+    from serveur.apercu import EN_FABRICATION, fabrication_en_cours
+    if fabrication_en_cours(session, commande):
+        raise PlanRefuse(409, EN_FABRICATION)
 
 
 def modifier_diapo(ident: str, corps):
@@ -199,6 +209,7 @@ def modifier_partie(k: int, corps):
         if erreurs:
             raise PlanRefuse(422, erreurs=erreurs)
         ctx.plan['parties'][k - 1].update(champs)
+        ctx.plan['parties'][k - 1].pop('bloquee', None)  # réécrite : à revérifier par la fabrication
     return action
 
 
@@ -233,13 +244,15 @@ def revenir(ctx: Contexte) -> None:
 
 
 def valider(ctx: Contexte) -> None:
-    if any(d.get('bloquee') for p in ctx.plan['parties'] for d in p['diapos']):
+    if (any(d.get('bloquee') for p in ctx.plan['parties'] for d in p['diapos'])
+            or any(p.get('bloquee') for p in ctx.plan['parties']) or (ctx.plan.get('conclusion') or {}).get('bloquee')):
         raise PlanRefuse(409, BLOQUEES)
     ctx.plan['valide'] = True
 
 
 def rouvrir(session: Session, code: str) -> dict:
     ctx = contexte(session, code)
+    _fermer_si_fabrication(session, ctx.commande)
     ctx.plan['valide'] = False
     return _enregistrer(session, ctx)
 

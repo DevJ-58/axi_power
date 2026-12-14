@@ -2,7 +2,7 @@
 // Le serveur refait tous les contrôles : longueurs, nombre d'éléments, et chaque chiffre doit venir
 // des pages de la diapo. Une ancienne version est refusée : deux onglets ne s'écrasent pas.
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import EditeurDiapo, { NOMS_FORMES } from './EditeurDiapo.jsx'
 import {
   CommandeFermee, CommandeIntrouvable, ErreursChamps, MESSAGE_SERVEUR, enregistrerConclusion, enregistrerDiapo,
@@ -45,6 +45,8 @@ function brouillonDe(plan, choix) {
 
 function Plan({ code }) {
   const naviguer = useNavigate()
+  const [parametres] = useSearchParams()
+  const demandee = parametres.get('diapo')  // l'aperçu renvoie ici sur l'élément trop long
   const [plan, setPlan] = useState(null)
   const [formes, setFormes] = useState(null)
   const [fermee, setFermee] = useState('')
@@ -76,7 +78,7 @@ function Plan({ code }) {
   function montrer(p, garder) {
     setPlan(p)
     const premier = p.parties[0]?.diapos[0]?.id ?? null
-    const voulu = garder ?? choix ?? premier
+    const voulu = garder ?? choix ?? demandee ?? premier
     const valide = brouillonDe(p, voulu) ? voulu : premier
     setChoix(valide)
     if (garder || valide !== choix || !modifie) {
@@ -176,6 +178,8 @@ function Plan({ code }) {
   }
 
   const bloquees = plan.parties.flatMap(p => p.diapos).filter(d => d.bloquee)
+  const aRaccourcir = plan.parties.filter(p => p.bloquee).length + (plan.conclusion?.bloquee ? 1 : 0)
+  const bloque = bloquees.length + aRaccourcir > 0
   const manquantes = plan.alertes.filter(a => a.type === 'manquante')
   const generales = plan.alertes.filter(a => a.diapo === null)
   const deLaDiapo = plan.alertes.filter(a => a.diapo === choix)
@@ -210,7 +214,7 @@ function Plan({ code }) {
           {plan.parties.map((p, k) => (
             <div className="partie" key={k}>
               <h3>{p.titre}<small>{pluriel(p.diapos.length, 'diapo')}</small></h3>
-              <Ligne titre="Titre et accroche de la partie" info="intercalaire" actif={choix === `partie:${k + 1}`} onClick={() => choisir(`partie:${k + 1}`)} />
+              <Ligne titre="Titre et accroche de la partie" info="intercalaire" bloquee={p.bloquee} actif={choix === `partie:${k + 1}`} onClick={() => choisir(`partie:${k + 1}`)} />
               {p.diapos.map((d, j) => (
                 <div key={d.id} className={`diapo-rang${d.bloquee ? ' bloquee' : ''}`} draggable={!plan.valide}
                   onDragStart={e => e.dataTransfer?.setData('text/plain', String(j))}
@@ -237,7 +241,7 @@ function Plan({ code }) {
           ))}
           <div className="partie">
             <h3>Fin<small>diapos fixes</small></h3>
-            {plan.fixes.conclusion && <Ligne titre="Conclusion" info="phrase, bilan, perspectives" actif={choix === 'conclusion'} onClick={() => choisir('conclusion')} />}
+            {plan.fixes.conclusion && <Ligne titre="Conclusion" info="phrase, bilan, perspectives" bloquee={plan.conclusion?.bloquee} actif={choix === 'conclusion'} onClick={() => choisir('conclusion')} />}
             <Ligne titre="Remerciement" info="automatique" />
           </div>
         </div>
@@ -283,9 +287,9 @@ function Plan({ code }) {
 
       {!plan.valide && (
         <>
-          {bloquees.length > 0 && <p className="indic-blocage">Corrige ou supprime les diapos en rouge avant de valider.</p>}
+          {bloque && <p className="indic-blocage">Corrige ou supprime les diapos en rouge avant de valider.</p>}
           <div className="actions">
-            <button type="button" className="bouton" disabled={envoi || bloquees.length > 0 || modifie}
+            <button type="button" className="bouton" disabled={envoi || bloque || modifie}
               onClick={async () => { if (await agir(() => validerPlan(code, plan.version), 'Plan validé.')) naviguer('/creer/apercu') }}>Valider et voir l’aperçu</button>
             {confirmer === 'revenir' ? (
               <span className="confirmer" role="alertdialog" aria-label="Revenir à la proposition">Tous tes changements seront perdus.
@@ -314,10 +318,11 @@ function Cadre({ children }) {
   )
 }
 
-function Ligne({ titre, info, actif, onClick }) {
-  const contenu = <><span className="t">{titre}</span><span className="m"><span className="etiquette">{info}</span></span></>
+function Ligne({ titre, info, actif, onClick, bloquee }) {
+  const contenu = <><span className="t">{titre}</span><span className="m"><span className="etiquette">{info}</span>
+    {bloquee && <span className="etiquette rouge">à raccourcir</span>}</span></>
   return (
-    <div className="diapo-rang fixe">
+    <div className={`diapo-rang fixe${bloquee ? ' bloquee' : ''}`}>
       <span className="poignee" aria-hidden="true" />
       {onClick ? <button type="button" className="diapo-ligne" aria-current={Boolean(actif)} onClick={onClick}>{contenu}</button>
         : <div className="diapo-ligne">{contenu}</div>}

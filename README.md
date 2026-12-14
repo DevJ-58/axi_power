@@ -314,6 +314,25 @@ plan viennent ensuite.
   s'écrasent pas. Valider est refusé tant qu'une diapo est bloquée.
 - **Pour le générateur** : `soutenance_finale(soutenance, plan, dossier_images)` (morceau 3c).
 
+## L'aperçu (morceau 3c)
+
+Quand l'étudiant valide son plan, le serveur met en file une tâche `generer` (une seule à la fois par commande).
+Le travailleur fabrique le .pptx (`generateur/construire.py`), le convertit en PDF avec LibreOffice, puis en
+images JPEG de 1280 px avec un filigrane « APERÇU · axi_power » (`generateur/rendu.py`). Le PDF est effacé
+tout de suite ; le .pptx n'est servi par aucune route.
+
+- Code : `serveur/apercu.py` (tâche, état, boutons), écran `site/src/creer/EcranApercu.jsx`.
+- Fichiers : `donnees/commandes/<code>/apercu/v<version>-p<plan>-t<tâche>/` ; une nouvelle version est faite
+  dans un dossier neuf, l'ancienne n'est effacée qu'après réussite. L'avancement est dans `apercu.partiel.json`.
+- Routes : `GET /api/commandes/{code}/apercu` (état), `GET …/apercu/{n}.jpg`, `POST …/apercu/autre-version`
+  (2 au plus), `POST …/apercu/modifier` (efface l'aperçu, rouvre le plan), `POST …/apercu/reessayer`.
+- Pendant la fabrication, le plan est fermé (409 « Ton aperçu est en cours de fabrication. »).
+- Un texte trop long rouvre le plan sur la diapo, la partie ou la conclusion en cause, en rouge.
+
+Limites : LibreOffice doit être installé (`soffice`) ; il ne joue pas Morph, l'aperçu montre les diapos à
+l'arrêt. Les polices Syne et Manrope ne sont pas installées : LibreOffice les remplace dans l'aperçu.
+Compter environ une minute par aperçu.
+
 ## Choix techniques
 
 - **Morph et les anciens PowerPoint** : chaque transition est écrite avec un repli

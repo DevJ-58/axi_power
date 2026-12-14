@@ -113,7 +113,7 @@ def test_ordre_meme_ensemble_seulement(client, faire):
         assert client.put(url('/ordre'), json={'version': 2, 'parties': mauvais}).status_code == 422
 
 
-def test_bloquee_empeche_valider_puis_correction(client, faire):
+def test_bloquee_empeche_valider_puis_correction(client, faire, fabrique_test):
     faire(bloquer=True)
     p = client.get(url()).json()
     assert any(a['type'] == 'chiffre_inconnu' and a['diapo'] == 'd2' for a in p['alertes'])
@@ -123,6 +123,13 @@ def test_bloquee_empeche_valider_puis_correction(client, faire):
     assert client.put(url('/diapos/d2'), json={'version': 1, 'diapo': d}).json().get('version') == 2
     assert 'bloquee' not in diapo(client.get(url()).json(), 'd2')
     assert client.post(url('/valider'), json={'version': 2}).json()['valide'] is True
+    r = client.put(url('/diapos/d2'), json={'version': 3, 'diapo': d})
+    assert r.status_code == 409 and r.json()['message'] == 'Ton aperçu est en cours de fabrication.'
+    from sqlalchemy import update
+    from serveur.modeles import EtatTache, Tache
+    with fabrique_test() as s:  # la fabrication de l'aperçu est finie
+        s.execute(update(Tache).where(Tache.type == 'generer').values(etat=EtatTache.faite))
+        s.commit()
     r = client.put(url('/diapos/d2'), json={'version': 3, 'diapo': d})
     assert r.status_code == 409 and 'Rouvre' in r.json()['message']
     assert client.post(url('/rouvrir')).json()['valide'] is False
@@ -173,3 +180,38 @@ def test_corps_illisible_422(client, faire):
 def test_formes(client):
     r = client.get('/api/formes').json()
     assert 'points_cles' in r['formes'] and r['limites']['titre'] == 70 and r['communs'][0]['cle'] == 'titre'
+
+
+def _marquer(dossier, ou):
+    """Comme la fabrication de l'aperçu : un élément trop long, plan rouvert."""
+    plan = json.loads((dossier / 'plan.json').read_text(encoding='utf-8'))
+    marque = {'raison': 'trop_long', 'message': 'Ce texte est trop long pour tenir sur la diapo : raccourcis-le.'}
+    if ou == 'conclusion':
+        plan['conclusion'] = {'phrase': 'Gain de 66 %.', 'bloquee': marque}
+    else:
+        plan['parties'][0]['bloquee'] = marque
+    (dossier / 'plan.json').write_text(json.dumps(plan, ensure_ascii=False), encoding='utf-8')
+    return plan['version']
+
+
+@pytest.mark.parametrize('ou,ident', [('partie', 'partie:1'), ('conclusion', 'conclusion')])
+def test_element_trop_long_signale_et_bloque(client, faire, ou, ident):
+    dossier = faire()
+    client.get(url())
+    v = _marquer(dossier, ou)
+    p = client.get(url()).json()
+    assert {'type': 'trop_long', 'diapo': ident,
+            'message': 'Ce texte est trop long pour tenir sur la diapo : raccourcis-le.'} in p['alertes']
+    bloquee = p['parties'][0].get('bloquee') if ou == 'partie' else p['conclusion'].get('bloquee')
+    assert bloquee['raison'] == 'trop_long'
+    r = client.post(url('/valider'), json={'version': v})
+    assert r.status_code == 409 and 'rouge' in r.json()['message']
+
+
+def test_partie_reecrite_debloquee(client, faire):
+    dossier = faire()
+    p = client.get(url()).json()
+    v = _marquer(dossier, 'partie')
+    r = client.put(url('/parties/1'), json={'version': v, 'titre': p['parties'][0]['titre'], 'accroche': ''})
+    assert r.status_code == 200 and 'bloquee' not in r.json()['parties'][0]
+    assert not [a for a in r.json()['alertes'] if a['type'] == 'trop_long']

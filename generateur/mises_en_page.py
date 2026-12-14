@@ -16,6 +16,7 @@ from lxml import etree
 
 from .palette import FOND, PRINCIPAL, FONCE, VOILE, GRIS
 from .scene import sq, u, W, H
+from .texte import TexteTropLong
 
 MOTS = {
     'fr': dict(plan='Plan', merci='Merci.', questions='Vos questions ?', conclusion='Conclusion', bilan='Bilan',
@@ -56,7 +57,10 @@ def couverture(d, ctx, m):
     y = 250
     if sur:
         d.texte(sur.upper(), (70, y, 640, 24), 13, PRINCIPAL, True, nom='sur', an=(0, 'fade', 200), pt_min=11)
-    d.texte(me['titre'], (70, y + 40, 700, 200), 44, FONCE, True, nom='titre', an=(0, 'wipe', 350), pt_min=28)
+    try:
+        d.texte(me['titre'], (70, y + 40, 700, 200), 44, FONCE, True, nom='titre', an=(0, 'wipe', 350), pt_min=28)
+    except TexteTropLong:  # thème long : un second essai plus petit avant de renoncer
+        d.texte(me['titre'], (70, y + 40, 700, 200), 35, FONCE, True, nom='titre', an=(0, 'wipe', 350), pt_min=22)
     lig = []
     if me.get('auteur'):
         lig.append(me['auteur'])

@@ -243,3 +243,13 @@ body.etat-hors-ligne .site-parcours .hors-ligne{display:block}
 .site-parcours .confirmer{display:inline-flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px}
 .site-parcours .alerte .choix{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .site-parcours .lien:focus-visible,.site-parcours .diapo-ligne:focus-visible,.site-parcours .images-doc button:focus-visible{outline:2px solid var(--noir);outline-offset:2px}
+
+/* Écran 6 : aperçu */
+.site-parcours .vignettes{list-style:none;margin:22px 0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.site-parcours .vignettes button{display:block;width:100%;padding:0;border:1px solid var(--trait);border-radius:var(--r);overflow:hidden;background:#fff;cursor:zoom-in}
+.site-parcours .vignettes button:focus-visible{outline:3px solid var(--noir);outline-offset:2px}
+.site-parcours .vignettes img{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.site-parcours .agrandie{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:var(--marge);background:rgba(20,16,16,.88)}
+.site-parcours .agrandie:focus{outline:none}
+.site-parcours .agrandie img{max-width:100%;max-height:calc(100vh - 140px);border-radius:var(--r);background:#fff}
+.site-parcours .agrandie-barre{display:flex;align-items:center;gap:12px;color:#fff}

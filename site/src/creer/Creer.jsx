@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router-dom'
 import EcranAnalyse from './EcranAnalyse.jsx'
+import EcranApercu from './EcranApercu.jsx'
 import EcranEnvoi from './EcranEnvoi.jsx'
 import EcranInfos from './EcranInfos.jsx'
 import EcranPlan from './EcranPlan.jsx'
@@ -61,7 +62,7 @@ export default function Creer() {
               <Route path="style" element={<EcranStyle />} />
               <Route path="analyse" element={<EcranAnalyse />} />
               <Route path="plan" element={<EcranPlan />} />
-              <Route path="apercu" element={<EnConstruction titre="Ton aperçu" />} />
+              <Route path="apercu" element={<EcranApercu />} />
             </Routes>
           )}
         </div>

@@ -114,8 +114,14 @@ def _analyse_ratee(session: Session, tache: Tache) -> None:
             commande.statut, commande.refus = StatutCommande.echec, 'analyse'
 
 
+def generer(session: Session, tache: Tache) -> None:
+    """Fabrique le .pptx et les images d'aperçu d'un plan validé (serveur/apercu.py)."""
+    from serveur.apercu import generer as fabriquer
+    fabriquer(session, tache)
+
+
 TACHES: dict[str, Callable[[Session, Tache], None]] = {'nettoyer': nettoyer, 'lire_document': lire_document,
-                                                       'analyser': analyser}
+                                                       'analyser': analyser, 'generer': generer}
 
 
 REPORTS_QUOTA = (15, 30, 60)  # minutes : 15, puis 30, puis 60 au plus

@@ -4,7 +4,9 @@ Il faut les deux : voir un code par-dessus l'épaule ne suffit pas. Quel que soi
 code, mauvais numéro, commande expirée), le message est le même, pour ne rien laisser deviner.
 """
 import hmac
+import json
 import re
+from pathlib import Path
 
 from sqlalchemy.orm import Session
 
@@ -40,4 +42,16 @@ def retrouver(session: Session, corps: object) -> dict | None:
     c = commande_active(session, code)
     if c is None or c.whatsapp is None or not hmac.compare_digest(c.whatsapp, numero):
         return None
-    return {'code': c.code, 'ecran': ECRANS.get(c.statut, 'apercu')}
+    ecran = ECRANS.get(c.statut, 'apercu')
+    if c.statut == StatutCommande.plan_pret and _plan_valide(session, c):
+        ecran = 'apercu'  # plan validé : l'aperçu est en fabrication (ou à réessayer)
+    return {'code': c.code, 'ecran': ecran}
+
+
+def _plan_valide(session: Session, commande) -> bool:
+    from moteur.analyse import _fichier
+    f = _fichier(session, commande, 'plan')
+    try:
+        return bool(f and json.loads(Path(f.chemin).read_text(encoding='utf-8')).get('valide'))
+    except (OSError, ValueError):
+        return False
