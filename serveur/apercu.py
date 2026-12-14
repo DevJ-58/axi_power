@@ -178,24 +178,25 @@ def reessayer(session: Session, code: str) -> dict:
 
 # ───────────── la tâche du travailleur ─────────────
 
-def _bloquer(plan: dict, ident: str) -> bool:
-    """Marque l'élément trop long ; False si ce n'est pas un élément modifiable du plan."""
+def _bloquer(plan: dict, ident: str | None) -> str | None:
+    """Marque l'élément trop long ; renvoie son nom pour l'écran Plan (« partie:K » compté à partir de 1),
+    ou None si ce n'est pas un élément modifiable du plan (couverture, sommaire…)."""
     marque = {'raison': 'trop_long', 'message': TROP_LONG}
     if ident == 'conclusion' and plan.get('conclusion'):
         plan['conclusion']['bloquee'] = marque
-        return True
+        return 'conclusion'
     if ident and ident.startswith('partie:'):
-        k = int(ident.split(':')[1])
+        k = int(ident.split(':')[1])  # le générateur compte les parties à partir de 0
         if 0 <= k < len(plan['parties']):
             plan['parties'][k]['bloquee'] = marque
-            return True
-        return False
+            return f'partie:{k + 1}'
+        return None
     for p in plan['parties']:
         for d in p['diapos']:
             if d['id'] == ident:
                 d['bloquee'] = marque
-                return True
-    return False
+                return ident
+    return None
 
 
 def generer(session: Session, tache: Tache) -> None:
@@ -226,11 +227,11 @@ def generer(session: Session, tache: Tache) -> None:
         rapport = construire(str(finale), str(pptx), version=c.regenerations)
     except TexteTropLongPlan as e:
         shutil.rmtree(sortie, ignore_errors=True)
-        if _bloquer(plan, e.ident):
+        if (element := _bloquer(plan, e.ident)) is not None:
             plan['valide'] = False
             plan['version'] += 1
             _ecrire(session, c, 'plan', Path(plan_f.chemin), plan)
-            _ecrire(session, c, 'apercu_partiel', partiel_chemin, {'etat': 'trop_long', 'diapo': e.ident})
+            _ecrire(session, c, 'apercu_partiel', partiel_chemin, {'etat': 'trop_long', 'diapo': element})
         else:
             _ecrire(session, c, 'apercu_partiel', partiel_chemin,
                     {'etat': 'echec', 'message': ECHEC_THEME if e.ident == 'couverture' else ECHEC})

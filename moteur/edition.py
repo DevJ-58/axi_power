@@ -321,6 +321,13 @@ def alertes_plan(plan: dict, analyse: dict) -> list[dict]:
                 sortie.append({'type': 'chiffre_inconnu', 'diapo': d['id'],
                                'message': f"Vérifie ce chiffre : {', '.join(d['bloquee']['nombres'])}. "
                                           "Il n’est pas écrit dans tes pages."})
+            elif (d.get('bloquee') or {}).get('raison') == 'trop_long':
+                sortie.append({'type': 'trop_long', 'diapo': d['id'], 'message': d['bloquee']['message']})
+    for k, p in enumerate(plan['parties'], 1):  # trop long à la fabrication de l'aperçu
+        if (p.get('bloquee') or {}).get('raison') == 'trop_long':
+            sortie.append({'type': 'trop_long', 'diapo': f'partie:{k}', 'message': p['bloquee']['message']})
+    if ((plan.get('conclusion') or {}).get('bloquee') or {}).get('raison') == 'trop_long':
+        sortie.append({'type': 'trop_long', 'diapo': 'conclusion', 'message': plan['conclusion']['bloquee']['message']})
     sans_id = [[{k: v for k, v in d.items() if k not in ('id', 'pages')} for d in p['diapos']] for p in plan['parties']]
     for a in doublons(sans_id):
         sortie.append({**a, 'diapo': ids[a['diapo']['partie'] - 1][a['diapo']['rang'] - 1]})
@@ -351,6 +358,6 @@ def soutenance_finale(soutenance: dict, plan: dict, dossier_images: Path) -> dic
             diapos.append(sortie)
         parties.append({'titre': p['titre'], 'accroche': p.get('accroche', ''), 'diapos': diapos})
     finale['parties'] = parties
-    finale['conclusion'] = copy.deepcopy(plan.get('conclusion') or {})
+    finale['conclusion'] = {k: copy.deepcopy(v) for k, v in (plan.get('conclusion') or {}).items() if k != 'bloquee'}
     finale['notes_fixes'] = copy.deepcopy(plan.get('notes_fixes') or {})
     return finale

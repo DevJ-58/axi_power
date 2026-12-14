@@ -180,3 +180,38 @@ def test_corps_illisible_422(client, faire):
 def test_formes(client):
     r = client.get('/api/formes').json()
     assert 'points_cles' in r['formes'] and r['limites']['titre'] == 70 and r['communs'][0]['cle'] == 'titre'
+
+
+def _marquer(dossier, ou):
+    """Comme la fabrication de l'aperçu : un élément trop long, plan rouvert."""
+    plan = json.loads((dossier / 'plan.json').read_text(encoding='utf-8'))
+    marque = {'raison': 'trop_long', 'message': 'Ce texte est trop long pour tenir sur la diapo : raccourcis-le.'}
+    if ou == 'conclusion':
+        plan['conclusion'] = {'phrase': 'Gain de 66 %.', 'bloquee': marque}
+    else:
+        plan['parties'][0]['bloquee'] = marque
+    (dossier / 'plan.json').write_text(json.dumps(plan, ensure_ascii=False), encoding='utf-8')
+    return plan['version']
+
+
+@pytest.mark.parametrize('ou,ident', [('partie', 'partie:1'), ('conclusion', 'conclusion')])
+def test_element_trop_long_signale_et_bloque(client, faire, ou, ident):
+    dossier = faire()
+    client.get(url())
+    v = _marquer(dossier, ou)
+    p = client.get(url()).json()
+    assert {'type': 'trop_long', 'diapo': ident,
+            'message': 'Ce texte est trop long pour tenir sur la diapo : raccourcis-le.'} in p['alertes']
+    bloquee = p['parties'][0].get('bloquee') if ou == 'partie' else p['conclusion'].get('bloquee')
+    assert bloquee['raison'] == 'trop_long'
+    r = client.post(url('/valider'), json={'version': v})
+    assert r.status_code == 409 and 'rouge' in r.json()['message']
+
+
+def test_partie_reecrite_debloquee(client, faire):
+    dossier = faire()
+    p = client.get(url()).json()
+    v = _marquer(dossier, 'partie')
+    r = client.put(url('/parties/1'), json={'version': v, 'titre': p['parties'][0]['titre'], 'accroche': ''})
+    assert r.status_code == 200 and 'bloquee' not in r.json()['parties'][0]
+    assert not [a for a in r.json()['alertes'] if a['type'] == 'trop_long']

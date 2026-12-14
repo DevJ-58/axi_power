@@ -158,10 +158,10 @@ def test_trop_long_rouvre_le_plan(client, faire, fabrique_test, doubles):
 def test_trop_long_sur_une_partie(client, faire, fabrique_test, doubles):
     dossier = faire()
     valider(client)
-    doubles['erreur'] = TexteTropLongPlan('partie:1', 'intercalaire trop long')
+    doubles['erreur'] = TexteTropLongPlan('partie:1', 'intercalaire trop long')  # 2e partie, comptée depuis 0
     executer(fabrique_test)
     assert plan_json(dossier)['parties'][1]['bloquee']['raison'] == 'trop_long'
-    assert lire(client)['diapo'] == 'partie:1'
+    assert lire(client)['diapo'] == 'partie:2'  # l'écran Plan compte depuis 1
 
 
 def test_couverture_trop_longue_echec(client, faire, fabrique_test, doubles):
