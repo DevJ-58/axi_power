@@ -281,3 +281,87 @@ def test_suivi_plan_ouvert_mene_au_plan(client, faire):
     faire()
     r = client.post('/api/suivi', json={'code': CODE, 'whatsapp': '0700000000'})
     assert r.json()['ecran'] == 'plan'
+
+
+# ───────────── relecture finale ─────────────
+
+def test_commande_verrouillee_un_instant_la_tache_attend(client, faire, fabrique_test, doubles):
+    """Un autre accès tient la commande quand la tâche démarre : elle attend au lieu d'abandonner sans rien dire."""
+    import threading
+    import time
+    faire()
+    valider(client)
+    tenue = fabrique_test()
+    tenue.scalar(select(Commande).where(Commande.code == CODE).with_for_update())
+
+    def travailler():
+        with fabrique_test() as s:
+            tache = s.scalar(select(Tache).where(Tache.type == 'generer'))
+            apercu.generer(s, tache)
+            tache.etat = EtatTache.faite  # comme le travailleur
+            s.commit()
+    t = threading.Thread(target=travailler)
+    t.start()
+    time.sleep(5)  # ouvrir une connexion prend jusqu à 2 s ici : la tâche démarre bien avant
+    tenue.commit()
+    tenue.close()
+    t.join(30)
+    assert lire(client)['etat'] == 'pret'
+
+
+def test_autre_version_ratee_se_voit_et_se_reessaie(client, faire, fabrique_test, doubles):
+    from generateur.rendu import RenduImpossible
+    from serveur.file_taches import ESSAIS_MAX
+    faire()
+    valider(client)
+    executer(fabrique_test)
+    client.post(f'/api/commandes/{CODE}/apercu/autre-version')
+    doubles['erreur'] = RenduImpossible('délai dépassé')
+    for _ in range(ESSAIS_MAX):
+        executer(fabrique_test)
+    e = lire(client)
+    assert e['etat'] == 'echec' and e['message'] == 'La fabrication a échoué.'
+    doubles['erreur'] = None
+    assert client.post(f'/api/commandes/{CODE}/apercu/reessayer').status_code == 200
+    executer(fabrique_test)
+    e = lire(client)
+    assert e['etat'] == 'pret' and e['regenerations'] == 1  # réessayer ne compte pas une version de plus
+
+
+def test_echec_technique_ne_laisse_aucun_fichier(client, faire, fabrique_test, doubles):
+    from generateur.rendu import RenduImpossible
+    from serveur.file_taches import ESSAIS_MAX
+    dossier = faire()
+    valider(client)
+    doubles['erreur'] = RenduImpossible('délai dépassé')
+    for _ in range(ESSAIS_MAX):
+        executer(fabrique_test)
+    assert not [p for p in (dossier / 'apercu').rglob('*') if p.is_file()]
+
+
+def test_verrou_relache_pendant_la_conversion(client, faire, fabrique_test, monkeypatch, doubles):
+    """Pendant LibreOffice, la commande n'est pas verrouillée : l'écran Plan répond tout de suite."""
+    faire()
+    valider(client)
+    vu = []
+    original = apercu.pptx_en_images
+
+    def images(pptx, dossier, avancer=None):
+        with fabrique_test() as s:  # NOWAIT : échoue si la commande est verrouillée
+            vu.append(s.scalar(select(Commande.id).where(Commande.code == CODE).with_for_update(nowait=True)))
+            s.rollback()
+        return original(pptx, dossier, avancer)
+    monkeypatch.setattr(apercu, 'pptx_en_images', images)
+    executer(fabrique_test)
+    assert vu and vu[0] is not None and lire(client)['etat'] == 'pret'
+
+
+def test_polices_absentes_notees_au_journal(client, faire, fabrique_test, monkeypatch, doubles):
+    from serveur.modeles import Journal
+    monkeypatch.setattr(apercu, 'polices_trouvees', lambda titres, texte: {titres: False, texte: True})
+    faire()
+    valider(client)
+    executer(fabrique_test)
+    with fabrique_test() as s:
+        j = s.scalars(select(Journal).where(Journal.action == 'polices_absentes')).all()
+    assert len(j) == 1 and j[0].detail['polices'] == ['Syne']

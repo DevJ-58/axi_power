@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from generateur.construire import TexteTropLongPlan, construire
 from generateur.rendu import pptx_en_images
+from generateur.texte import polices_trouvees
 from moteur import edition
 from moteur.analyse import _ecrire, _fichier
 from serveur.file_taches import ajouter_tache
@@ -80,6 +81,11 @@ def etat(session: Session, code: str) -> dict | None:
     if tache is not None and tache.etat in ACTIVES:
         return {**base, 'etat': 'en_cours', 'etapes': _etapes(int(partiel.get('etape', 0))),
                 'fait': int(partiel.get('fait', 0)), 'total': int(partiel.get('total', 0))}
+    if partiel.get('etat') == 'plan':
+        return {**base, 'etat': 'plan'}  # « Modifier mon plan » : rien n'est validé
+    if partiel.get('etat') == 'echec' or (tache is not None and tache.etat == EtatTache.echec):
+        # avant « prêt » : une autre version ratée se voit, avec Réessayer (qui ne compte pas)
+        return {**base, 'etat': 'echec', 'message': partiel.get('message') or ECHEC}
     if c.statut == StatutCommande.apercu_pret:
         # ?v= : le dossier de la version (v1-p3-t12) ; une nouvelle version change l'adresse, le navigateur recharge
         images = [{'n': int(Path(f.chemin).stem),
@@ -88,8 +94,6 @@ def etat(session: Session, code: str) -> dict | None:
         return {**base, 'etat': 'pret', 'images': images, 'total': len(images)}
     if partiel.get('etat') == 'trop_long':
         return {**base, 'etat': 'trop_long', 'diapo': partiel.get('diapo'), 'message': TROP_LONG}
-    if partiel.get('etat') == 'echec' or (tache is not None and tache.etat == EtatTache.echec):
-        return {**base, 'etat': 'echec', 'message': partiel.get('message') or ECHEC}
     return {**base, 'etat': 'plan'}  # rien à montrer : le plan n'est pas validé
 
 
@@ -201,49 +205,70 @@ def _bloquer(plan: dict, ident: str | None) -> str | None:
     return None
 
 
+def _verrouiller(session: Session, commande_id: int) -> Commande | None:
+    """Verrou bloquant et bref : on attend un autre accès plutôt que d'abandonner la tâche sans rien dire."""
+    return session.scalar(select(Commande).where(Commande.id == commande_id).with_for_update())
+
+
 def generer(session: Session, tache: Tache) -> None:
-    c = session.scalar(select(Commande).where(Commande.id == tache.commande_id).with_for_update(skip_locked=True))
+    c = _verrouiller(session, tache.commande_id)
     if c is None:
         return
     plan_f = _fichier(session, c, 'plan')
     plan = _json(plan_f.chemin) if plan_f else None
     if not plan or not plan.get('valide') or plan.get('version') != tache.donnees.get('plan'):
         return  # le plan a changé depuis : une autre tâche (ou personne) fabriquera
+    commande_id, version, plan_chemin = c.id, c.regenerations, Path(plan_f.chemin)
     dossier = _dossier(session, c)
     partiel_chemin = dossier / 'apercu.partiel.json'
+    soutenance = _json(_fichier(session, c, 'soutenance').chemin)
+    images_doc = Path(_fichier(session, c, 'extrait').chemin).parent / 'images'
+    sortie = dossier / 'apercu' / f'v{version}-p{plan["version"]}-t{tache.id}'
+    # Verrou relâché pendant LibreOffice (jusqu'à 3 minutes) : le plan reste fermé tant que la tâche tourne.
+    session.commit()
 
     def avancer(etape: int, fait: int = 0, total: int = 0) -> None:
         _ecrire(session, c, 'apercu_partiel', partiel_chemin,
                 {'etat': 'en_cours', 'etape': etape, 'fait': fait, 'total': total})
 
-    soutenance = _json(_fichier(session, c, 'soutenance').chemin)
-    images_doc = Path(_fichier(session, c, 'extrait').chemin).parent / 'images'
-    sortie = dossier / 'apercu' / f'v{c.regenerations}-p{plan["version"]}-t{tache.id}'
-    sortie.mkdir(parents=True, exist_ok=True)
-    finale = sortie / 'finale.json'
-    finale.write_text(json.dumps(edition.soutenance_finale(soutenance, plan, images_doc), ensure_ascii=False),
-                      encoding='utf-8')
-    pptx = sortie / 'soutenance.pptx'
-    avancer(0)
     try:
-        rapport = construire(str(finale), str(pptx), version=c.regenerations)
-    except TexteTropLongPlan as e:
-        shutil.rmtree(sortie, ignore_errors=True)
-        if (element := _bloquer(plan, e.ident)) is not None:
-            plan['valide'] = False
-            plan['version'] += 1
-            _ecrire(session, c, 'plan', Path(plan_f.chemin), plan)
-            _ecrire(session, c, 'apercu_partiel', partiel_chemin, {'etat': 'trop_long', 'diapo': element})
-        else:
-            _ecrire(session, c, 'apercu_partiel', partiel_chemin,
-                    {'etat': 'echec', 'message': ECHEC_THEME if e.ident == 'couverture' else ECHEC})
-        c.statut = StatutCommande.plan_pret
-        session.add(Journal(niveau='info', action='apercu_trop_long', detail={'commande': c.id, 'element': e.ident}))
-        return
-    if not rapport.get('ok', True):
-        session.add(Journal(niveau='info', action='apercu_controle', detail={'commande': c.id}))
-    avancer(1)
-    images = pptx_en_images(pptx, sortie / 'images', lambda fait, total: avancer(2, fait, total))
+        sortie.mkdir(parents=True, exist_ok=True)
+        finale = sortie / 'finale.json'
+        donnees = edition.soutenance_finale(soutenance, plan, images_doc)
+        finale.write_text(json.dumps(donnees, ensure_ascii=False), encoding='utf-8')
+        pptx = sortie / 'soutenance.pptx'
+        avancer(0)
+        try:
+            rapport = construire(str(finale), str(pptx), version=version)
+        except TexteTropLongPlan as e:
+            shutil.rmtree(sortie, ignore_errors=True)
+            c = _verrouiller(session, commande_id)
+            if (element := _bloquer(plan, e.ident)) is not None:
+                plan['valide'] = False
+                plan['version'] += 1
+                _ecrire(session, c, 'plan', plan_chemin, plan)
+                _ecrire(session, c, 'apercu_partiel', partiel_chemin, {'etat': 'trop_long', 'diapo': element})
+            else:
+                _ecrire(session, c, 'apercu_partiel', partiel_chemin,
+                        {'etat': 'echec', 'message': ECHEC_THEME if e.ident == 'couverture' else ECHEC})
+            c.statut = StatutCommande.plan_pret
+            session.add(Journal(niveau='info', action='apercu_trop_long',
+                                detail={'commande': commande_id, 'element': e.ident}))
+            return
+        if not rapport.get('ok', True):
+            session.add(Journal(niveau='info', action='apercu_controle', detail={'commande': commande_id}))
+        polices = donnees.get('polices') or {}
+        absentes = [nom for nom, ok in polices_trouvees(polices.get('titres', 'Syne'),
+                                                        polices.get('texte', 'Manrope')).items() if not ok]
+        if absentes:  # LibreOffice les remplacera : l'aperçu ne sera pas dans la police du modèle
+            session.add(Journal(niveau='erreur', action='polices_absentes',
+                                detail={'commande': commande_id, 'polices': absentes}))
+        avancer(1)
+        images = pptx_en_images(pptx, sortie / 'images', lambda fait, total: avancer(2, fait, total))
+    except BaseException:
+        shutil.rmtree(sortie, ignore_errors=True)  # rien ne reste sans ligne Fichier (le nettoyage ne le verrait pas)
+        raise
+    c = _verrouiller(session, commande_id)
     anciennes = _sorties(session, c)
     for role, chemin in [('finale', finale), ('pptx', pptx)] + [('apercu', p) for p in images]:
         session.add(Fichier(commande_id=c.id, role=role, chemin=str(chemin), supprimer_le=c.expiration))
