@@ -76,6 +76,12 @@ def _entier(valeur) -> bool:
 
 def verifier_resume(doc: DocumentExtrait, partie: Partie) -> Callable[[dict], str | None]:
     premiere, derniere = partie.pages
+    # le texte des blocs par page : une cellule de tableau y est entière, alors que le PDF la coupe
+    # et la mêle à la colonne voisine
+    blocs_par_page: dict[int, str] = {}
+    for b in doc.blocs:
+        cellules = ' '.join(c for ligne in (b.lignes or []) for c in ligne if c)
+        blocs_par_page[b.page] = f"{blocs_par_page.get(b.page, '')} {b.texte or ''} {cellules}"
 
     def dans_la_partie(page) -> bool:
         return _entier(page) and premiere <= page <= derniere
@@ -98,6 +104,7 @@ def verifier_resume(doc: DocumentExtrait, partie: Partie) -> Callable[[dict], st
             # un paragraphe porte la page où il commence : le chiffre peut être sur la page suivante
             pages = doc.textes_pages[chiffre['page'] - 1:chiffre['page'] + 1]
             valeur = _sans_espaces(str(chiffre.get('valeur') or ''))
+            pages.append(blocs_par_page.get(chiffre['page'], ''))
             if not valeur or not any(valeur in _sans_espaces(page) for page in pages):
                 return f"Le chiffre « {chiffre.get('valeur')} » n'est pas écrit à la page {chiffre['page']}."
         return None
