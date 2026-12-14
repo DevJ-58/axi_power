@@ -13,6 +13,7 @@ from moteur.ia import IAIndisponible, QuotaAtteint
 
 ADRESSE = 'https://api.groq.com/openai/v1/chat/completions'
 DELAI_S = 120
+ATTENTE_QUOTA_S = 60  # sans retry-after : la limite de Groq se compte par minute
 ESSAIS_RESEAU = 4
 CODES_PASSAGERS = (408, 500, 502, 503, 504)
 SCHEMA_REFUSE = 'does not match the expected schema'
@@ -42,8 +43,12 @@ class Groq:
             'response_format': {'type': 'json_schema',
                                 'json_schema': {'name': 'reponse', 'strict': False, 'schema': schema}},
         })
-        if r.status_code == 429:
-            raise QuotaAtteint('Groq : quota atteint (429).')
+        if r.status_code == 429:  # limite par minute : Groq dit combien attendre (retry-after, en secondes)
+            try:
+                attente = float(r.headers.get('retry-after', ''))
+            except ValueError:
+                attente = ATTENTE_QUOTA_S
+            raise QuotaAtteint('Groq : quota atteint (429).', attente_s=attente)
         if r.status_code == 400 and SCHEMA_REFUSE in r.text:
             return '', {'lus': 0, 'produits': 0}
         if r.status_code != 200:

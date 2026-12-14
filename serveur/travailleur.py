@@ -125,6 +125,7 @@ TACHES: dict[str, Callable[[Session, Tache], None]] = {'nettoyer': nettoyer, 'li
 
 
 REPORTS_QUOTA = (15, 30, 60)  # minutes : 15, puis 30, puis 60 au plus
+MARGE_QUOTA_S = 2  # secondes en plus du délai demandé par le fournisseur
 REPORTS_ALERTE = 6  # à partir du 6e report (environ 4 heures d'attente), le journal le note en erreur
 
 
@@ -135,18 +136,29 @@ def _quitter_la_file(session: Session, tache: Tache) -> None:
             commande.en_file_depuis = None  # la ligne peut être tenue par une analyse en cours
 
 
-def reporter_pour_quota(session: Session, tache: Tache) -> None:
-    """Le quota de l'IA est atteint : la tâche attendra, sans compter d'essai ni échouer."""
-    reports = int(tache.donnees.get('reports', 0)) + 1
-    tache.donnees = {**tache.donnees, 'reports': reports}  # nouvel objet : SQLAlchemy voit le changement
-    minutes = REPORTS_QUOTA[min(reports, len(REPORTS_QUOTA)) - 1]
-    tache.etat = EtatTache.attente
-    tache.essais = max(tache.essais - 1, 0)
-    tache.executer_apres = datetime.now(UTC) + timedelta(minutes=minutes)
+def _mettre_en_file(session: Session, tache: Tache) -> None:
     if tache.commande_id is not None:
         commande = session.get(Commande, tache.commande_id)
         if commande is not None and commande.en_file_depuis is None:
             commande.en_file_depuis = datetime.now(UTC)
+
+
+def reporter_pour_quota(session: Session, tache: Tache, attente_s: float | None = None) -> None:
+    """Le quota de l'IA est atteint : la tâche attendra, sans compter d'essai ni échouer.
+    Limite par minute (attente_s donnée) : on attend ce délai. Sinon 15, 30, puis 60 minutes."""
+    tache.etat = EtatTache.attente
+    tache.essais = max(tache.essais - 1, 0)
+    if attente_s is not None:
+        tache.executer_apres = datetime.now(UTC) + timedelta(seconds=max(attente_s, 1) + MARGE_QUOTA_S)
+        _mettre_en_file(session, tache)
+        session.add(Journal(niveau='info', action='ia_quota', detail={'tache': tache.id, 'attente_s': attente_s}))
+        session.flush()
+        return
+    reports = int(tache.donnees.get('reports', 0)) + 1
+    tache.donnees = {**tache.donnees, 'reports': reports}  # nouvel objet : SQLAlchemy voit le changement
+    minutes = REPORTS_QUOTA[min(reports, len(REPORTS_QUOTA)) - 1]
+    tache.executer_apres = datetime.now(UTC) + timedelta(minutes=minutes)
+    _mettre_en_file(session, tache)
     long = reports >= REPORTS_ALERTE
     session.add(Journal(niveau='erreur' if long else 'info', action='ia_quota_long' if long else 'ia_quota',
                         detail={'tache': tache.id, 'report': reports}))
@@ -169,12 +181,12 @@ def executer_une(session: Session) -> bool:
         terminer_tache(session, tache)
         _quitter_la_file(session, tache)
         session.commit()
-    except QuotaAtteint:
+    except QuotaAtteint as e:
         session.rollback()
         tache = session.get(Tache, tache_id)
         if tache is None:
             return True
-        reporter_pour_quota(session, tache)
+        reporter_pour_quota(session, tache, e.attente_s)
         session.commit()
     except Exception as e:
         session.rollback()

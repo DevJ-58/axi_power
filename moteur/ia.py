@@ -19,7 +19,12 @@ REGLE_DONNEE = (
 
 
 class QuotaAtteint(Exception):
-    """Le quota du fournisseur est épuisé pour l'instant : la tâche attendra, elle n'échoue pas."""
+    """Le quota du fournisseur est épuisé pour l'instant : la tâche attendra, elle n'échoue pas.
+    attente_s : ce que le fournisseur demande d'attendre (limite par minute) ; None = quota long, inconnu."""
+
+    def __init__(self, message: str = '', attente_s: float | None = None):
+        super().__init__(message)
+        self.attente_s = attente_s
 
 
 class IAIndisponible(Exception):
