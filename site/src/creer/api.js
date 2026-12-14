@@ -168,3 +168,20 @@ export async function retrouverCommande(code, whatsapp) {
   if (!reponse.ok) throw await erreurDe(reponse)
   return reponse.json()
 }
+
+// Écran 6 « Ton aperçu » : état de la fabrication ; les trois boutons renvoient l'état à jour.
+async function lireApercuOu(reponse) {
+  if (reponse.ok) return reponse.json()
+  const contenu = await reponse.json().catch(() => ({}))
+  if (reponse.status === 404) throw new CommandeIntrouvable()
+  if (reponse.status === 409 && contenu.message) throw new CommandeFermee(contenu.message)
+  throw new ErreurEnvoi('serveur', MESSAGE_SERVEUR)
+}
+const actionApercu = suite => async code =>
+  lireApercuOu(await appeler(`/api/commandes/${enc(code)}/apercu/${suite}`, { method: 'POST' }))
+
+export const lireApercu = async code =>
+  lireApercuOu(await appeler(`/api/commandes/${enc(code)}/apercu`, { headers: { Accept: 'application/json' } }))
+export const autreVersion = actionApercu('autre-version')
+export const modifierPlan = actionApercu('modifier')
+export const reessayerApercu = actionApercu('reessayer')
