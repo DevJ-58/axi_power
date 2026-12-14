@@ -16,6 +16,9 @@ def extraire(chemin: Path, dossier_images: Path, dossier_travail: Path | None = 
         return _extraire(Path(chemin), Path(dossier_images), dossier_travail)
     except (FichierRefuse, ConversionImpossible):
         raise
+    except (ImportError, NameError):  # panne de notre code, pas un fichier abîmé : la tâche réessaie
+        # (pas SyntaxError : un Word abîmé lève XMLSyntaxError, qui en hérite)
+        raise
     except Exception as e:  # fichier abîmé que les bibliothèques n'ont pas su lire, ou trop gros pour la mémoire
         journal.warning('lecture impossible de %s : %r', Path(chemin).name, e)
         raise FichierRefuse('illisible') from None
