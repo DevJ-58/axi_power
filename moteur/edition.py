@@ -341,7 +341,7 @@ def soutenance_finale(soutenance: dict, plan: dict, dossier_images: Path) -> dic
     for p in plan['parties']:
         diapos = []
         for d in p['diapos']:
-            sortie = {k: copy.deepcopy(v) for k, v in d.items() if k not in ('id', 'pages', 'bloquee')}
+            sortie = {k: copy.deepcopy(v) for k, v in d.items() if k not in ('pages', 'bloquee')}  # id gardé : erreurs rattachées au plan
             sortie['source'] = source(d.get('pages') or [])
             if sortie.get('type') == 'texte_image' and sortie.get('image'):
                 sortie['image'] = str(Path(dossier_images) / sortie['image'])

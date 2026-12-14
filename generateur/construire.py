@@ -25,6 +25,15 @@ class ErreurSoutenance(ValueError):
     pass
 
 
+class TexteTropLongPlan(ErreurSoutenance):
+    """Un texte ne tient pas, même coupé : ident nomme l'élément du plan (id de diapo, « partie:k »,
+    « conclusion », « couverture », « sommaire »), ou None pour une diapo sans élément modifiable."""
+
+    def __init__(self, ident, message):
+        super().__init__(message)
+        self.ident, self.message = ident, message
+
+
 # ───────────── lecture et contrôle du JSON ─────────────
 def charger(chemin):
     with open(chemin, encoding='utf-8') as f:
@@ -94,15 +103,16 @@ def planifier(data, a_couper=frozenset(), version=0):
     intercalaires = fixes.get('intercalaires') or []
     plan = [] if courte else [dict(role='ouverture', typ='graine', fn=MP.graine),
                               dict(role='ouverture', typ='deploiement', fn=MP.deploiement)]
-    plan += [dict(role='couverture', typ='couverture', fn=MP.couverture, notes_fixe=fixes.get('couverture') or ''),
-             dict(role='plan', typ='sommaire', fn=MP.sommaire, notes_fixe=fixes.get('sommaire') or '')]
+    plan += [dict(role='couverture', typ='couverture', fn=MP.couverture, ident='couverture',
+                  notes_fixe=fixes.get('couverture') or ''),
+             dict(role='plan', typ='sommaire', fn=MP.sommaire, ident='sommaire', notes_fixe=fixes.get('sommaire') or '')]
     noms = [w[0] for w in MP.VARIANTES_POINTS]
     r = version % len(noms)
     ordre = noms[r:] + noms[:r]  # chaque version préfère d'autres mises en page de points clés
     usage, prec, compte = {}, None, {}
     for k, p in enumerate(data['parties']):
         if not courte:
-            plan.append(dict(role='intercalaire', typ='intercalaire', partie=k, v=k,
+            plan.append(dict(role='intercalaire', typ='intercalaire', partie=k, v=k, ident=f'partie:{k}',
                              notes_fixe=intercalaires[k] if k < len(intercalaires) else ''))
         for x in p.get('diapos') or []:
             morceaux = [x]
@@ -114,7 +124,7 @@ def planifier(data, a_couper=frozenset(), version=0):
                     blocs = [it[i:i + tr] for i in range(0, len(it), tr)]
                     morceaux = [dict(x, puces=b, titre=x['titre'] + (f' ({i + 1}/{len(blocs)})')) for i, b in enumerate(blocs)]
             for mx in morceaux:
-                e = dict(role='contenu', typ=mx['type'], partie=k, data=mx)
+                e = dict(role='contenu', typ=mx['type'], partie=k, data=mx, ident=mx.get('id'))
                 if mx['type'] == 'points_cles':
                     items = MP.puces(mx['puces'])
                     ok = [(n, f) for n, f, c in MP.VARIANTES_POINTS if c(items) and n != prec]
@@ -132,9 +142,9 @@ def planifier(data, a_couper=frozenset(), version=0):
                 plan.append(e)
     c = data.get('conclusion') or {}
     if c.get('phrase'):
-        plan.append(dict(role='conclusion', typ='conclusion', fn=MP.conclusion_phrase, data=c))
+        plan.append(dict(role='conclusion', typ='conclusion', fn=MP.conclusion_phrase, data=c, ident='conclusion'))
     if (c.get('bilan') or c.get('perspectives')) and not (courte and c.get('phrase')):
-        plan.append(dict(role='conclusion', typ='bilan', fn=MP.conclusion_bilan, data=c))
+        plan.append(dict(role='conclusion', typ='bilan', fn=MP.conclusion_bilan, data=c, ident='conclusion'))
     plan.append(dict(role='merci', typ='merci', fn=MP.merci, data=data.get('merci') or {}))
     return plan
 
@@ -246,7 +256,8 @@ def construire(chemin_json, sortie, version=0):
             if e and e['typ'] == 'points_cles' and len(e['data']['puces']) >= 2 and i not in a_couper:
                 a_couper.add(i); continue
             ou = f"diapo {i + 1} ({e['typ']})" if e else 'diapo inconnue'
-            raise ErreurSoutenance(f'{ou} : {ex}. Raccourcir ce texte dans le plan.') from None
+            raise TexteTropLongPlan(e.get('ident') if e else None,
+                                    f'{ou} : {ex}. Raccourcir ce texte dans le plan.') from None
     else:
         raise ErreurSoutenance('Impossible de répartir les textes trop longs.')
     from .controle import rapport

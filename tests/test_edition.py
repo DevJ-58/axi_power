@@ -201,7 +201,9 @@ def test_soutenance_finale_passe_le_generateur(tmp_path, plan):
     plan['parties'][1]['diapos'].reverse()  # réordonnancement
     finale = edition.soutenance_finale(soutenance(), plan, images)
     texte = json.dumps(finale)
-    assert '"id"' not in texte and '"pages"' not in texte and '"bloquee"' not in texte
+    assert '"pages"' not in texte and '"bloquee"' not in texte
+    # l'id reste : un texte trop long pour sa diapo est rattaché à l'élément du plan
+    assert [d['id'] for d in finale['parties'][0]['diapos']] == [d['id'] for d in plan['parties'][0]['diapos']]
     assert finale['parties'][0]['diapos'][1]['source'] == 'p. 2'
     assert finale['parties'][1]['diapos'][1]['image'] == str(images / 'img1.png')
     assert finale['meta']['auteur'] == 'Awa Koné'

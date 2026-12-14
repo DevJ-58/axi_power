@@ -126,3 +126,75 @@ def test_notes_fixes_dans_les_notes(tmp_path):
     notes = [s.notes_slide.notes_text_frame.text if s.has_notes_slide else '' for s in Presentation(tmp_path / 'notes.pptx').slides]
     # trame complète : 2 d'ouverture, couverture (3), sommaire (4), 1er intercalaire (5)
     assert 'Note couverture' in notes[2] and 'Note sommaire' in notes[3] and 'Note partie 1' in notes[4]
+
+
+# ───────────── morceau 3c : texte trop long rattaché au plan ─────────────
+from generateur.construire import TexteTropLongPlan  # noqa: E402
+
+LONG = 'Un texte beaucoup trop long pour tenir dans sa place ' * 20
+
+
+def _avec_ids(data):
+    n = 0
+    for p in data['parties']:
+        for x in p['diapos']:
+            n += 1
+            x['id'] = f'd{n}'
+    return data
+
+
+def _construire_modifie(tmp_path, modifier):
+    data = _avec_ids(json.load(open(EXEMPLE, encoding='utf-8')))
+    modifier(data)
+    chemin = os.path.join(os.path.dirname(EXEMPLE), '_trop_long_test.json')
+    try:
+        with open(chemin, 'w', encoding='utf-8') as g:
+            json.dump(data, g)
+        return construire(chemin, str(tmp_path / 'x.pptx'))
+    finally:
+        os.remove(chemin)
+
+
+def _diapo(data, typ):
+    return next(x for p in data['parties'] for x in p['diapos'] if x['type'] == typ)
+
+
+def test_diapo_trop_longue_nomme_son_id(tmp_path):
+    def modifier(data):
+        t = _diapo(data, 'tableau')
+        t['lignes'][1][0] = LONG
+        modifier.ident = t['id']
+    with pytest.raises(TexteTropLongPlan) as e:
+        _construire_modifie(tmp_path, modifier)
+    assert e.value.ident == modifier.ident
+
+
+def test_points_cles_coupes_gardent_leur_id():
+    data = _avec_ids(charger(EXEMPLE))
+    x = _diapo(data, 'points_cles')
+    x['puces'] = [{'titre': f'Point {i}', 'texte': 'Texte court'} for i in range(6)]
+    morceaux = [e for e in plan_diapos(data) if e.get('ident') == x['id']]
+    assert len(morceaux) == 2
+
+
+def test_titre_de_partie_trop_long(tmp_path):
+    def modifier(data):
+        data['parties'][0]['titre'] = LONG
+    with pytest.raises(TexteTropLongPlan) as e:
+        _construire_modifie(tmp_path, modifier)
+    assert e.value.ident in ('partie:0', 'sommaire')
+
+
+def test_couverture_trop_longue(tmp_path):
+    def modifier(data):
+        data['meta']['titre'] = LONG * 3
+    with pytest.raises(TexteTropLongPlan) as e:
+        _construire_modifie(tmp_path, modifier)
+    assert e.value.ident == 'couverture'
+
+
+def test_couverture_reduit_un_theme_long(tmp_path):
+    # 90 caractères (la limite de l'écran 2) en mots longs : tient grâce au second essai plus petit
+    def modifier(data):
+        data['meta']['titre'] = ('Mmmmmmmm ' * 30)[:84]  # trop long à 28 pt, tient à 22 pt
+    assert _construire_modifie(tmp_path, modifier)['ok']
