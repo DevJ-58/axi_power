@@ -10,8 +10,8 @@ from pathlib import Path
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from moteur.ia import QuotaAtteint, ReponseInvalide
-from serveur.file_taches import ESSAIS_MAX, ajouter_tache, echouer_tache, prendre_tache, terminer_tache
+from moteur.ia import QuotaAtteint
+from serveur.file_taches import ajouter_tache, echouer_tache, prendre_tache, terminer_tache
 from serveur.modeles import Commande, EtatTache, Fichier, Journal, StatutCommande, Tache
 from serveur.tarifs import PagesHorsLimite, prix_pour
 
@@ -194,8 +194,8 @@ def executer_une(session: Session) -> bool:
         if tache is None:  # supprimée entre-temps (commande effacée)
             return True
         message = str(e) if isinstance(e, TypeTacheInconnu) else f'{type(e).__name__}: {e}'
-        if isinstance(e, ReponseInvalide):  # l'IA a déjà eu ses 3 essais : la refaire ne servirait à rien
-            tache.essais = max(tache.essais, ESSAIS_MAX)
+        # une réponse invalide (3 essais de l'IA) suit la règle normale : l'IA varie d'un appel à l'autre,
+        # et une analyse reprend là où elle s'est arrêtée
         echouer_tache(session, tache, message)
         _quitter_la_file(session, tache)
         _analyse_ratee(session, tache)

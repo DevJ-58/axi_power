@@ -155,3 +155,18 @@ def test_quota_court_attend_le_delai_donne(session_test, monkeypatch):
     assert not session_test.scalars(select(Journal).where(Journal.action == 'ia_quota_long')).all()
     session_test.refresh(c)
     assert c.en_file_depuis is not None
+
+
+def test_reponse_invalide_reessaie_avant_d_echouer(session_test, monkeypatch):
+    """3 mauvaises réponses de l'IA : la tâche réessaie plus tard (l'IA varie), elle n'échoue qu'au 3e essai."""
+    from moteur.ia import ReponseInvalide
+    monkeypatch.setitem(TACHES, 'ia', lambda s, t: (_ for _ in ()).throw(ReponseInvalide('raté')))
+    tache = ajouter_tache(session_test, 'ia')
+    session_test.commit()
+    etats = []
+    for _ in range(3):
+        executer_une(session_test)
+        session_test.refresh(tache)
+        etats.append(tache.etat)
+        relancer_maintenant(session_test, tache)
+    assert etats == [EtatTache.attente, EtatTache.attente, EtatTache.echec]
