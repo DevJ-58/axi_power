@@ -56,3 +56,16 @@ def test_chiffre_d_un_paragraphe_a_cheval_sur_deux_pages():
                           ['Début du texte.', 'Suite : 62 % des parcelles.'])
     v = verifier_resume(doc, Partie('P', 1, 0, 0, (1, 1), 8))
     assert v({'idees': [{'texte': 'x', 'pages': [1]}], 'chiffres': [{'valeur': '62 %', 'sens': 'x', 'page': 1}]}) is None
+
+
+def test_chiffre_d_une_cellule_coupee_dans_le_pdf():
+    """Dans le PDF, une cellule longue est coupée et mêlée à la colonne voisine ; le Word la donne entière."""
+    doc = DocumentExtrait('docx', 2, [
+        Bloc(0, 'paragraphe', 1, 'Calendrier du projet.'),
+        Bloc(1, 'tableau', 2, lignes=[['Période', 'Activité'], ['26 oct. au 1er nov.', 'Exploration du terrain']]),
+    ], ['Calendrier du projet.', 'Période Activité 26 oct. au 1er Exploration du terrain nov.'])
+    v = verifier_resume(doc, Partie('P', 1, 0, 1, (1, 2), 8))
+    idee = [{'texte': 'x', 'pages': [2]}]
+    assert v({'idees': idee, 'chiffres': [{'valeur': '26 oct. au 1er nov.', 'sens': 'x', 'page': 2}]}) is None
+    assert v({'idees': idee, 'chiffres': [{'valeur': '27 oct.', 'sens': 'x', 'page': 2}]})  # toujours refusé s'il est absent
+    assert v({'idees': idee, 'chiffres': [{'valeur': '26 oct. au 1er nov.', 'sens': 'x', 'page': 1}]})  # pas sur cette page

@@ -136,3 +136,37 @@ def test_demarrage_refuse_sans_cle():
     with pytest.raises(SystemExit, match='IA_FOURNISSEUR inconnu'):
         verifier_ia(SimpleNamespace(ia_fournisseur='autre', gemini_api_key='', ia_modele='m'))
     assert verifier_ia(SimpleNamespace(ia_fournisseur='simule', gemini_api_key='', ia_modele='m')).modele == 'simule'
+
+
+def test_quota_court_attend_le_delai_donne(session_test, monkeypatch):
+    """Limite par minute (Groq) : on attend ce que le fournisseur dit, pas 15 minutes."""
+    monkeypatch.setitem(TACHES, 'ia', lambda s, t: (_ for _ in ()).throw(QuotaAtteint('quota', attente_s=20)))
+    c = commande(session_test)
+    tache = ajouter_tache(session_test, 'ia', commande_id=c.id)
+    session_test.commit()
+    for _ in range(REPORTS_ALERTE_TEST := 8):
+        avant = datetime.now(UTC)
+        executer_une(session_test)
+        session_test.refresh(tache)
+        attente = (tache.executer_apres - avant).total_seconds()
+        assert tache.etat == EtatTache.attente and 20 <= attente <= 30
+        relancer_maintenant(session_test, tache)
+    assert 'reports' not in tache.donnees  # l'escalade 15/30/60 min reste pour les quotas longs
+    assert not session_test.scalars(select(Journal).where(Journal.action == 'ia_quota_long')).all()
+    session_test.refresh(c)
+    assert c.en_file_depuis is not None
+
+
+def test_reponse_invalide_reessaie_avant_d_echouer(session_test, monkeypatch):
+    """3 mauvaises réponses de l'IA : la tâche réessaie plus tard (l'IA varie), elle n'échoue qu'au 3e essai."""
+    from moteur.ia import ReponseInvalide
+    monkeypatch.setitem(TACHES, 'ia', lambda s, t: (_ for _ in ()).throw(ReponseInvalide('raté')))
+    tache = ajouter_tache(session_test, 'ia')
+    session_test.commit()
+    etats = []
+    for _ in range(3):
+        executer_une(session_test)
+        session_test.refresh(tache)
+        etats.append(tache.etat)
+        relancer_maintenant(session_test, tache)
+    assert etats == [EtatTache.attente, EtatTache.attente, EtatTache.echec]

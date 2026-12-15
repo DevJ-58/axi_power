@@ -19,7 +19,12 @@ REGLE_DONNEE = (
 
 
 class QuotaAtteint(Exception):
-    """Le quota du fournisseur est épuisé pour l'instant : la tâche attendra, elle n'échoue pas."""
+    """Le quota du fournisseur est épuisé pour l'instant : la tâche attendra, elle n'échoue pas.
+    attente_s : ce que le fournisseur demande d'attendre (limite par minute) ; None = quota long, inconnu."""
+
+    def __init__(self, message: str = '', attente_s: float | None = None):
+        super().__init__(message)
+        self.attente_s = attente_s
 
 
 class IAIndisponible(Exception):
@@ -80,7 +85,7 @@ def demander(fournisseur: Fournisseur, consigne: str, document: str, schema: dic
     redemandée (dans les 3 essais) et la raison est ajoutée à la consigne de l'essai suivant."""
     instruction = f'{consigne}\n\n{REGLE_DONNEE}'
     contenu = _encadrer(document)
-    debut, lus, produits, refus = time.monotonic(), 0, 0, None
+    debut, lus, produits, refus, raisons = time.monotonic(), 0, 0, None, []
     for essai in range(1, ESSAIS + 1):
         consigne_essai = instruction if refus is None else f'{instruction}\n\nRéponse précédente refusée : {refus}'
         texte, usage = fournisseur.appeler(consigne_essai, contenu, schema)
@@ -93,12 +98,16 @@ def demander(fournisseur: Fournisseur, consigne: str, document: str, schema: dic
         if refus is None and verifier is not None:
             # un vérificateur marqué avec_essai reçoit le numéro d'essai (1 à ESSAIS), même après un JSON invalide
             refus = verifier(valeur, essai) if getattr(verifier, 'avec_essai', False) else verifier(valeur)
+        if refus is not None:
+            raisons.append(refus)
         if refus is None:
             if journal:
                 journal({'modele': fournisseur.modele, 'duree_ms': int((time.monotonic() - debut) * 1000),
                          'lus': lus, 'produits': produits, 'essais': essai})
             return valeur
-    raise ReponseInvalide(f"L'IA n'a pas donné de réponse conforme après {ESSAIS} essais.")
+    # nos propres raisons de refus (jamais le texte de l'IA ni du document) : pour comprendre l'échec
+    raise ReponseInvalide(f"L'IA n'a pas donné de réponse conforme après {ESSAIS} essais : "
+                          + ' / '.join(r[:150] for r in raisons))
 
 
 def creer_fournisseur(reglages) -> Fournisseur:

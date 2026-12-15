@@ -73,3 +73,17 @@ def test_creer_fournisseur_groq():
     assert isinstance(ia, Groq) and ia.modele == 'openai/gpt-oss-120b'
     with pytest.raises(ValueError, match='GROQ_API_KEY'):
         creer_fournisseur(SimpleNamespace(**{**vars(r), 'groq_api_key': ' '}))
+
+
+def test_429_dit_combien_attendre():
+    c, _ = client(httpx.Response(429, headers={'retry-after': '7.5'}, json={'error': {'message': 'x'}}))
+    with pytest.raises(QuotaAtteint) as e:
+        Groq('k', 'm', client=c).appeler('a', 'b', SCHEMA)
+    assert e.value.attente_s == 7.5
+
+
+def test_429_sans_delai_attend_une_minute():
+    c, _ = client(httpx.Response(429, json={'error': {'message': 'x'}}))
+    with pytest.raises(QuotaAtteint) as e:
+        Groq('k', 'm', client=c).appeler('a', 'b', SCHEMA)
+    assert e.value.attente_s == 60

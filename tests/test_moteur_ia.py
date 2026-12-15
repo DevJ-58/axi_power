@@ -172,3 +172,12 @@ def test_verifier_recoit_le_numero_d_essai():
     ia = IASimulee(['{', json.dumps({'titre': 'bon'}), json.dumps({'titre': 'bon'})])
     demander(ia, 'c', DOC, SCHEMA, verifier=verifier)
     assert vus == [2, 3]
+
+
+def test_reponse_invalide_dit_les_raisons():
+    """Pour comprendre un échec : les raisons des refus (nos propres messages) sont dans l'erreur."""
+    ia = Espion(['x', json.dumps({'titre': 'a'}), json.dumps({'titre': 'b'})])
+    with pytest.raises(ReponseInvalide) as e:
+        demander(ia, 'c', DOC, SCHEMA, verifier=lambda r: 'Les pages citées doivent être entre 3 et 5.')
+    assert 'JSON non conforme au schéma.' in str(e.value)
+    assert 'Les pages citées doivent être entre 3 et 5.' in str(e.value)
